@@ -1,0 +1,60 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, MoonStar, RotateCcw, Search, Sparkles, Sunrise, Sun } from 'lucide-react';
+import { useApp } from '../store';
+import { dhikrTracking, normalizeArabic, toArabic } from '../lib';
+import { EmptyState, FavoriteButton, PageHeading } from '../components/UI';
+
+const special = [
+  { id: 1, title: 'أذكار الصباح والمساء', description: 'نور يرافقك في بداية يومك ونهايته', icon: Sunrise, color: 'morning' },
+  { id: 27, title: 'أذكار بعد الصلاة', description: 'اجعل قلبك عامرًا بعد كل صلاة', icon: Sun, color: 'after' },
+  { id: 2, title: 'أذكار النوم', description: 'اختم يومك بذكر الله وطمأنينته', icon: MoonStar, color: 'night' },
+];
+
+export function AdhkarHome() {
+  const { adhkar } = useApp();
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => adhkar.filter((category) => normalizeArabic(category.category).includes(normalizeArabic(query))), [query, adhkar]);
+  return <div className="inner-page adhkar-page">
+    <PageHeading eyebrow="أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ" title="الأذكار والأدعية" description="كلمات يسيرة، وأثر عظيم.. حصّن بها يومك وقلبك." icon={Sparkles}/>
+    <div className="adhkar-feature-grid">{special.map(({ id, title, description, icon: Icon, color }) => {
+      const category = adhkar.find((item) => item.id === id);
+      return <Link className={`adhkar-feature ${color}`} key={id} to={`/adhkar/${id}`}><span className="adhkar-feature-icon"><Icon size={24}/></span><span className="feature-arrow"><ArrowLeft size={17}/></span><div><small>مِنْ أَذْكَارِكَ الْيَوْمِيَّة</small><h2>{title}</h2><p>{description}</p><b>{toArabic(category?.array.length || 0)} ذكر <ChevronLeft size={14}/></b></div></Link>;
+    })}</div>
+    <div className="list-caption adhkar-list-header"><div><h2>حصن المسلم</h2><p>أذكار وأدعية لمواقف يومك المختلفة</p></div><label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث عن ذكر أو دعاء..." aria-label="بحث في مجموعات الأذكار"/></label></div>
+    {filtered.length ? <div className="category-grid">{filtered.map((category, index) => <Link to={`/adhkar/${category.id}`} className="category-card surface" key={category.id}><span className={`category-icon category-tone-${index % 4}`}><Sparkles size={19}/></span><span><strong>{category.category}</strong><small>{toArabic(category.array.length)} ذكر ودعاء</small></span><ChevronLeft size={17}/></Link>)}</div> : <EmptyState title="لم نجد أذكارًا مطابقة" description="جرّب البحث بكلمة أخرى."/>}
+  </div>;
+}
+
+export function AdhkarCategory() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const { adhkar, dhikrProgress, incrementDhikr, resetDhikr, copyText } = useApp();
+  const category = adhkar.find((item) => item.id === Number(id));
+  const requestedItem = Number(searchParams.get('item'));
+  useEffect(() => {
+    if (!requestedItem) return;
+    const timer = window.setTimeout(() => document.getElementById(`dhikr-${requestedItem}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    return () => window.clearTimeout(timer);
+  }, [id, requestedItem]);
+  if (!category) return <EmptyState title="المجموعة غير موجودة" description="اختر مجموعة من فهرس الأذكار."><Link to="/adhkar" className="button button-primary">العودة للأذكار</Link></EmptyState>;
+  const completed = category.array.filter((item) => (dhikrProgress[`${category.id}-${item.id}`] || 0) >= dhikrTracking(category.id, item).target).length;
+  const percentage = category.array.length ? Math.round((completed / category.array.length) * 100) : 0;
+  return <div className="inner-page dhikr-detail-page">
+    <div className="backline"><Link to="/adhkar"><ChevronRight size={17}/> كل الأذكار</Link><span>الأذكار والأدعية / {category.category}</span></div>
+    <div className="dhikr-detail-hero"><span className="dhikr-hero-icon"><Sparkles size={25}/></span><div><span>حِصْنُ الْمُسْلِمِ</span><h1>{category.category}</h1><p>خذ وقتك، وردّد بقلب حاضر.</p></div><div className="dhikr-hero-count"><strong>{toArabic(category.array.length)}</strong><span>ذكر ودعاء</span></div></div>
+    <div className="dhikr-progress surface"><div><strong>إنجازك اليوم</strong><span>{toArabic(completed)} من {toArabic(category.array.length)} أذكار مكتملة</span></div><div className="progress-track" role="progressbar" aria-label="إنجاز الأذكار" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}><span style={{ width: `${percentage}%` }}/></div><button onClick={() => resetDhikr(category.id)}><RotateCcw size={15}/> إعادة العدّ</button></div>
+    <p className="dhikr-hint">العداد للمساعدة في المتابعة؛ اتبع التكرارات الواردة في النص، خصوصًا الأذكار المركبة. يُحفظ تقدمك على هذا الجهاز ويتجدد يوميًا.</p>
+    <div className="dhikr-list">{category.array.map((item, index) => {
+      const key = `${category.id}-${item.id}`;
+      const { target, composite } = dhikrTracking(category.id, item);
+      const done = Math.min(dhikrProgress[key] || 0, target);
+      const complete = done >= target;
+      return <article id={`dhikr-${item.id}`} className={`dhikr-card surface ${complete ? 'dhikr-complete' : ''}`} key={item.id}>
+        <div className="dhikr-card-head"><span className="dhikr-order">{toArabic(index + 1)}</span><span>الذِّكْرُ {toArabic(index + 1)}</span><div><button className="copy-button" aria-label="نسخ الذكر" title="نسخ الذكر" onClick={() => copyText(item.text)}><Copy size={16}/></button><FavoriteButton favorite={{ key: `dhikr-${category.id}-${item.id}`, type: 'dhikr', category: category.id, item: item.id }}/></div></div>
+        <p className="dhikr-text">{item.text}</p>
+        <div className="dhikr-card-foot"><span>{composite ? 'ذكر مركّب · اتبع التكرارات في النص' : <>هدف العداد <strong>{toArabic(target)}</strong></>}</span><button className={`count-button ${complete ? 'completed' : ''}`} disabled={complete} onClick={() => incrementDhikr(key, target)}>{complete ? <><Check size={16}/> اكتمل</> : <>تسجيل إتمام <b>{toArabic(done)} / {toArabic(target)}</b></>}</button></div>
+      </article>;
+    })}</div>
+  </div>;
+}
