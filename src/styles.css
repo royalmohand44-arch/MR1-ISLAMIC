@@ -499,3 +499,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tasbih-circle { box-shadow:0 12px 30px rgba(137,56,36,.18), inset 0 0 0 7px rgba(255,255,255,.08); }
 @media (max-width:760px) { .sidebar-backdrop { background:rgba(43,26,22,.45); } }
 @media (max-width:520px) { .mushaf-verses { font-size:var(--mushaf-size); }.mushaf-basmala { font-size:calc(var(--mushaf-size) * .88); } }
+.quran-intro-stats { background:rgba(100,34,26,.72); padding:11px 15px; border-radius:11px; }

@@ -98,6 +98,6 @@ export default function Mushaf() {
       </div>
     </article>}
     <div className="mushaf-below"><p><Sparkles size={15}/> اضغط رقم الآية لنسخها أو حفظها أو الاطلاع على تفسيرها.</p>{last && <Link to={`/quran/${last.chapter.id}?ayah=${last.verses.at(-1).verse}`}>فتح عرض الآيات <ChevronLeft size={16}/></Link>}</div>
-    <p className="mushaf-edition-note">تقسيم الصفحات وفق فهرس تنزيل؛ قد يختلف عن بعض طبعات المصحف، وتوزيع الأسطر هنا مرن وليس صورة مطابقة للنسخة الورقية.</p>
+    <p className="mushaf-edition-note">تقسيم الصفحات وفق فهرس هذه النسخة؛ قد يختلف عن بعض طبعات المصحف، وتوزيع الأسطر هنا مرن وليس صورة مطابقة للنسخة الورقية.</p>
   </div>;
 }
