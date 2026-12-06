@@ -8,3 +8,5 @@ dist/
 coverage/
 
 .tmp/
+playwright-report/
+test-results/

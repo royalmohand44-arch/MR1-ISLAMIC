@@ -21,8 +21,19 @@ function useStoredState(key, initial) {
 
 export function AppProvider({ children }) {
   const [now, setNow] = useState(() => new Date());
-  const [location, setLocation] = useState(CITIES[0]);
+  // Save only a city identifier, never precise geolocation coordinates.
+  const [location, setLocationState] = useState(() => {
+    try { return CITIES.find((city) => city.id === localStorage.getItem('mr1-prayer-city')) || CITIES[0]; }
+    catch { return CITIES[0]; }
+  });
   const [locationBusy, setLocationBusy] = useState(false);
+  const locationRequest = useRef(0);
+  // Selecting a city supersedes any still-pending device position request.
+  const setLocation = useCallback((city) => {
+    locationRequest.current += 1;
+    setLocationBusy(false);
+    setLocationState(city);
+  }, []);
   const [methodId, setMethodId] = useStoredState('mr1-prayer-method', 5);
   const [apiPrayer, setApiPrayer] = useState({ status: 'loading' });
   const [favorites, setFavorites] = useStoredState('mr1-favorites', []);
@@ -44,7 +55,13 @@ export function AppProvider({ children }) {
   const [audioDuration, setAudioDuration] = useState(0);
   const [audioError, setAudioError] = useState('');
   const audioRef = useRef(null);
+  const audioRequest = useRef(0);
   const lastAudioSecond = useRef(-1);
+
+  useEffect(() => {
+    if (location.id === 'current') return;
+    try { localStorage.setItem('mr1-prayer-city', location.id); } catch { /* storage can be unavailable */ }
+  }, [location.id]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(new Date()), 30000);
@@ -64,6 +81,7 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
     const timer = window.setTimeout(() => controller.abort(), 7000);
     setApiPrayer({ status: 'loading', key: prayerRequestKey });
     const getDay = async (date) => {
@@ -71,26 +89,31 @@ export function AppProvider({ children }) {
       const response = await fetch(`https://api.aladhan.com/v1/timings/${date}?${params}`, { signal: controller.signal });
       if (!response.ok) throw new Error('Prayer times unavailable');
       const body = await response.json();
-      if (body.code !== 200 || !body.data?.timings || !cleanTime(body.data.timings.Fajr)) throw new Error('Invalid prayer times');
+      const timings = body.data?.timings;
+      const required = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      if (body.code !== 200 || required.some((name) => !cleanTime(timings?.[name]))) throw new Error('Invalid prayer times');
       return body.data;
     };
     Promise.all([getDay(dayKey), getDay(tomorrowKey)])
       .then(([today, tomorrow]) => {
+        if (!active) return;
         setApiPrayer({ status: 'live', key: prayerRequestKey, today: today.timings, tomorrow: tomorrow.timings, hijri: today.date?.hijri });
         const apiZone = today.meta?.timezone;
         if (location.id === 'current' && apiZone && apiZone !== location.timeZone) {
           try {
-            // Validate the service's time zone before using it in Intl.
+            // Validate the service's time zone and never apply a stale result to a newer location.
             new Intl.DateTimeFormat('en', { timeZone: apiZone }).format();
-            setLocation((old) => old.id === 'current' ? { ...old, timeZone: apiZone } : old);
+            setLocationState((old) => old.id === 'current' && old.latitude === location.latitude && old.longitude === location.longitude
+              ? { ...old, timeZone: apiZone } : old);
           } catch { /* keep the device time zone */ }
         }
       })
-      .catch((error) => {
-        if (!controller.signal.aborted || error.name === 'AbortError') setApiPrayer((current) => current.key === prayerRequestKey ? { status: 'offline', key: prayerRequestKey } : current);
+      .catch(() => {
+        // A timeout is an offline fallback; a cancelled, superseded request is ignored.
+        if (active) setApiPrayer((current) => current.key === prayerRequestKey ? { status: 'offline', key: prayerRequestKey } : current);
       })
       .finally(() => window.clearTimeout(timer));
-    return () => { window.clearTimeout(timer); controller.abort(); };
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [prayerRequestKey, dayKey, tomorrowKey, location.latitude, location.longitude, location.id, location.timeZone, methodId]);
 
   const fallbackToday = useMemo(() => calculateTimings(location, now, methodId), [location, dayKey, methodId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,15 +137,21 @@ export function AppProvider({ children }) {
 
   const locate = useCallback(() => {
     if (!navigator.geolocation) { notify('المتصفح لا يدعم تحديد الموقع. يمكنك اختيار مدينة من مواقيت الصلاة.'); return; }
+    const request = ++locationRequest.current;
     setLocationBusy(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (request !== locationRequest.current) return;
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';
-        setLocation({ id: 'current', label: 'موقعك الحالي', latitude: coords.latitude, longitude: coords.longitude, timeZone });
+        setLocationState({ id: 'current', label: 'موقعك الحالي', latitude: coords.latitude, longitude: coords.longitude, timeZone });
         setLocationBusy(false);
         notify('تم تحديث موقعك بنجاح');
       },
-      () => { setLocationBusy(false); notify('تعذّر تحديد الموقع. تأكد من السماح به أو اختر مدينة يدويًا.'); },
+      () => {
+        if (request !== locationRequest.current) return;
+        setLocationBusy(false);
+        notify('تعذّر تحديد الموقع. تأكد من السماح به أو اختر مدينة يدويًا.');
+      },
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
     );
   }, [notify]);
@@ -185,10 +214,13 @@ export function AppProvider({ children }) {
       return { date: progressDay, values: { ...values, [key]: Math.min((values[key] || 0) + 1, target) } };
     });
   }, [progressDay, setDhikrProgress]);
-  const resetDhikr = useCallback((categoryId) => {
+  const resetDhikr = useCallback((categoryId, period = 'morning') => {
     setDhikrProgress((old) => {
       const values = { ...(old?.date === progressDay ? old.values || {} : {}) };
-      Object.keys(values).filter((key) => key.startsWith(`${categoryId}-`)).forEach((key) => delete values[key]);
+      Object.keys(values).filter((key) => {
+        if (Number(categoryId) !== 1) return key.startsWith(`${categoryId}-`);
+        return period === 'evening' ? key.startsWith('1-evening-') : /^1-\d+$/.test(key);
+      }).forEach((key) => delete values[key]);
       return { date: progressDay, values };
     });
     notify('تمت إعادة عدّ أذكار هذه المجموعة');
@@ -204,8 +236,13 @@ export function AppProvider({ children }) {
     setAudioError('');
     setAudioTime(0);
     setAudioDuration(0);
+    lastAudioSecond.current = -1;
+    const request = ++audioRequest.current;
     audioRef.current.src = src;
     audioRef.current.play().catch(() => {
+      // A new track or pause can abort an older play() promise; only the most
+      // recent action is allowed to report an error for the current track.
+      if (request !== audioRequest.current) return;
       setAudioPlaying(false);
       setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
     });
@@ -213,7 +250,10 @@ export function AppProvider({ children }) {
   const toggleAudio = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !track) return;
-    if (audio.paused) audio.play().catch(() => setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.'));
+    const request = ++audioRequest.current;
+    if (audio.paused) audio.play().catch(() => {
+      if (request === audioRequest.current) setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
+    });
     else audio.pause();
   }, [track]);
   const seekAudio = useCallback((seconds) => {
@@ -256,6 +296,7 @@ export function AppProvider({ children }) {
       onDurationChange={(event) => setAudioDuration(event.currentTarget.duration || 0)}
       onError={() => { if (audioRef.current?.src) { setAudioPlaying(false); setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.'); } }}
     />
+    <span className="sr-only" role="status">{locationBusy ? 'جارٍ تحديد الموقع...' : ''}</span>
     {toast && <div className="toast" role="status">{toast}</div>}
   </AppContext.Provider>;
 }

@@ -9,6 +9,12 @@ function SurahNumber({ number }) {
   return <span className="surah-number"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 2.5 30 8.3l8.3.4.4 8.3 5.8 7-5.8 6-.4 8.3-8.3.4-6 5.8-6-5.8-8.3-.4-.4-8.3-5.8-6 5.8-7 .4-8.3 8.3-.4L24 2.5Z" stroke="currentColor" strokeWidth="1.2"/></svg><span>{toArabic(number)}</span></span>;
 }
 
+const quranTabs = [
+  { id: 'surahs', label: 'السور' },
+  { id: 'juzs', label: 'الأجزاء' },
+  { id: 'verses', label: 'البحث في الآيات' },
+];
+
 export function QuranHome() {
   const { chapters, juzs, lastRead, quran, ensureQuran, quranError } = useApp();
   const [query, setQuery] = useState('');
@@ -34,6 +40,19 @@ export function QuranHome() {
     }
     return matches;
   }, [quran, tab, normalized, chapters]);
+  const chooseTab = (id) => { setTab(id); setQuery(''); };
+  const handleTabKey = (event, index) => {
+    // In this RTL tab strip, left moves forward visually and right moves back.
+    let next;
+    if (event.key === 'ArrowLeft') next = (index + 1) % quranTabs.length;
+    else if (event.key === 'ArrowRight') next = (index - 1 + quranTabs.length) % quranTabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = quranTabs.length - 1;
+    else return;
+    event.preventDefault();
+    chooseTab(quranTabs[next].id);
+    document.getElementById(`quran-tab-${quranTabs[next].id}`)?.focus();
+  };
 
   return <div className="inner-page quran-page">
     <PageHeading eyebrow="كَلَامُ اللَّهِ" title="القرآن الكريم" description="اقرأ، تدبّر، واجعل لك من كتاب الله نصيبًا كل يوم." icon={BookOpen}/>
@@ -42,9 +61,10 @@ export function QuranHome() {
       <div className="quran-intro-stats"><div><strong>١١٤</strong><span>سورة كريمة</span></div><i/><div><strong>٦٢٣٦</strong><span>آية مباركة</span></div></div>
     </div>
     <div className="content-toolbar">
-      <div className="segmented-control" role="tablist" aria-label="طريقة البحث في القرآن"><button type="button" className={tab === 'surahs' ? 'selected' : ''} role="tab" aria-selected={tab === 'surahs'} onClick={() => { setTab('surahs'); setQuery(''); }}>السور</button><button type="button" className={tab === 'juzs' ? 'selected' : ''} role="tab" aria-selected={tab === 'juzs'} onClick={() => { setTab('juzs'); setQuery(''); }}>الأجزاء</button><button type="button" className={tab === 'verses' ? 'selected' : ''} role="tab" aria-selected={tab === 'verses'} onClick={() => { setTab('verses'); setQuery(''); }}>البحث في الآيات</button></div>
+      <div className="segmented-control" role="tablist" aria-label="طريقة البحث في القرآن">{quranTabs.map((item, index) => <button type="button" key={item.id} id={`quran-tab-${item.id}`} className={tab === item.id ? 'selected' : ''} role="tab" aria-selected={tab === item.id} aria-controls="quran-tabpanel" tabIndex={tab === item.id ? 0 : -1} onClick={() => chooseTab(item.id)} onKeyDown={(event) => handleTabKey(event, index)}>{item.label}</button>)}</div>
       <label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'surahs' ? 'ابحث عن سورة بالاسم أو الرقم...' : tab === 'juzs' ? 'ابحث برقم الجزء أو اسم السورة...' : 'اكتب كلمة للبحث في الآيات...'} aria-label={tab === 'surahs' ? 'بحث عن سورة' : tab === 'juzs' ? 'بحث عن جزء' : 'بحث في الآيات'}/></label>
     </div>
+    <div id="quran-tabpanel" role="tabpanel" aria-labelledby={`quran-tab-${tab}`}>
     {tab === 'surahs' ? <>
       <div className="list-caption"><div><h2>سور القرآن الكريم</h2><p>تصفّح السور واختر ما يطمئن قلبك</p></div><span>{toArabic(filtered.length)} سورة</span></div>
       {filtered.length ? <div className="surah-grid">{filtered.map((chapter) => <article className="surah-card surface" key={chapter.id}>
@@ -60,6 +80,7 @@ export function QuranHome() {
       <div className="list-caption"><div><h2>البحث في آيات القرآن</h2><p>ابحث بكلمة أو جزء من آية دون الحاجة للتشكيل</p></div>{normalized.length >= 2 && <span>{toArabic(verseResults.length)} نتيجة{verseResults.length === 50 ? ' كحد أقصى' : ''}</span>}</div>
       {!quran && !quranError ? <EmptyState icon={BookOpen} title="جارٍ تجهيز البحث" description="لحظات ونجهّز لك آيات القرآن الكريم."/> : quranError && !quran ? <EmptyState title="تعذّر تحميل النص" description="حاول إعادة تحميل الصفحة للبحث في الآيات."/> : normalized.length < 2 ? <EmptyState icon={Search} title="ابحث في القرآن الكريم" description="اكتب حرفين على الأقل لتظهر الآيات المطابقة."/> : verseResults.length ? <div className="verse-search-list">{verseResults.map((verse) => <Link to={`/quran/${verse.chapter}?ayah=${verse.verse}`} className="verse-result surface" key={`${verse.chapter}-${verse.verse}`}><span>سورة {verse.chapterName} · الآية {toArabic(verse.verse)}</span><p className="quran-text">{verse.text}</p><ChevronLeft size={16}/></Link>)}</div> : <EmptyState title="لا توجد آيات مطابقة" description="جرّب كلمة أخرى أو تأكد من طريقة الكتابة."/>}
     </>}
+    </div>
   </div>;
 }
 

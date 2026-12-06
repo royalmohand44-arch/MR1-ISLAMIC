@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { chapters, mushafPages } from '../data';
 import { juzForPage, mushafPageForVerse, mushafPageGroups, splitOpeningBasmala } from '../mushaf';
+import { calmHearts, easeAfterHardship } from '../quotes';
 
 const quran = JSON.parse(readFileSync('public/data/quran-uthmani.json', 'utf8'));
 
@@ -33,6 +34,11 @@ describe('the Uthmani mushaf reader', () => {
     expect(all).toHaveLength(6236);
     expect(mushafPageGroups(0, quran)).toEqual([]);
     expect(mushafPageGroups(605, quran)).toEqual([]);
+  });
+
+  it('keeps featured quotations consistent with the bundled Uthmani text', () => {
+    expect(quran['13'][27].text.endsWith(calmHearts)).toBe(true);
+    expect(easeAfterHardship).toBe(quran['94'][4].text);
   });
 
   it('separates opening basmala visually without changing a single character', () => {

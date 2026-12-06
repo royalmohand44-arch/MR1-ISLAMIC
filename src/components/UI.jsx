@@ -1,11 +1,11 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Heart, Home, Menu, MoreHorizontal, Pause, Play, Search, Sparkles, X,
+  Clock3, Compass, Headphones, Home, LayoutGrid, Pause, Play, Search, Sparkles,
 } from 'lucide-react';
 import { useApp } from '../store';
-import { formatAudioTime, formatGregorian, formatHijri, normalizeArabic, toArabic } from '../lib';
+import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
 
 const mainLinks = [
   { to: '/', label: 'الرئيسية', icon: Home, end: true },
@@ -21,8 +21,11 @@ const toolLinks = [
   { to: '/favorites', label: 'المفضلة', icon: Bookmark },
 ];
 
+const routeLabel = (path) => [...mainLinks, ...toolLinks]
+  .find((item) => item.to === '/' ? path === '/' : path === item.to || path.startsWith(`${item.to}/`))?.label || 'الرئيسية';
+
 export function Brand({ compact = false }) {
-  return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label="MR1 الرئيسية">
+  return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label={compact ? 'MR1 الرئيسية' : 'MR1 ISLAMIC نُورٌ لِكُلِّ يَوْم — الرئيسية'}>
     <span className="brand-symbol" aria-hidden="true">
       <svg viewBox="0 0 46 46" fill="none">
         <path d="M23 2.7 28.7 8.9 37 9l.1 8.3 6.2 5.7-6.2 5.7L37 37l-8.3.1L23 43.3l-5.7-6.2L9 37l-.1-8.3L2.7 23l6.2-5.7L9 9l8.3-.1L23 2.7Z" stroke="currentColor" strokeWidth="1.2"/>
@@ -30,37 +33,8 @@ export function Brand({ compact = false }) {
         <path d="m30.6 11 .65 2.15 2.2.66-2.2.65-.65 2.16-.65-2.16-2.2-.65 2.2-.66.65-2.15Z" fill="currentColor"/>
       </svg>
     </span>
-    {!compact && <span className="brand-copy"><strong>MR1 <span>ISLAMIC</span></strong><small>مَسَاحَتُكَ الإِيمَانِيَّة</small></span>}
+    {!compact && <span className="brand-copy"><strong>MR1 <span>ISLAMIC</span></strong><small>نُورٌ لِكُلِّ يَوْم</small></span>}
   </Link>;
-}
-
-function Sidebar({ open, onClose }) {
-  const renderLinks = (items) => items.map(({ to, label, icon: Icon, end }) =>
-    <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
-      <Icon size={18} strokeWidth={1.7}/><span>{label}</span><span className="active-dot" />
-    </NavLink>,
-  );
-  return <>
-    {open && <button className="sidebar-backdrop" onClick={onClose} aria-label="إغلاق القائمة"/>}
-    <aside id="site-sidebar" className={`sidebar ${open ? 'sidebar-open' : ''}`}>
-      <div className="sidebar-top"><Brand/><button className="icon-button sidebar-close" onClick={onClose} aria-label="إغلاق القائمة"><X size={20}/></button></div>
-      <div className="sidebar-rule"/>
-      <nav aria-label="التنقل الرئيسي">
-        <p className="side-caption">القائمة الرئيسية</p>
-        <div className="side-links">{renderLinks(mainLinks)}</div>
-        <p className="side-caption side-caption-tools">مساحتك الخاصة</p>
-        <div className="side-links">{renderLinks(toolLinks)}</div>
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="side-card">
-          <span className="side-card-spark"><Sparkles size={16}/></span>
-          <p>وَاذْكُر رَّبَّكَ كَثِيرًا</p>
-          <span>ففي ذكره طمأنينة القلوب</span>
-        </div>
-        <div className="sidebar-foot"><span>صُنع بكل <Heart size={12} fill="currentColor"/> للخير</span><span>MR1 ©</span></div>
-      </div>
-    </aside>
-  </>;
 }
 
 function GlobalSearch() {
@@ -87,13 +61,16 @@ function GlobalSearch() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, []);
-  return <div className="global-search-wrap">
+  return <div className="global-search-wrap" onBlur={(event) => {
+    const wrapper = event.currentTarget;
+    window.setTimeout(() => { if (!wrapper.contains(document.activeElement)) setFocused(false); }, 150);
+  }}>
     <form className="global-search" onSubmit={(event) => { event.preventDefault(); if (results[0]) choose(results[0].link); }} role="search">
       <Search size={17} aria-hidden="true"/>
-      <input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => window.setTimeout(() => setFocused(false), 150)} placeholder="ابحث عن سورة أو ذكر..." aria-label="ابحث عن سورة أو ذكر" autoComplete="off"/>
+      <input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => setFocused(true)} placeholder="ابحث عن سورة أو ذكر..." aria-label="ابحث عن سورة أو ذكر" autoComplete="off"/>
       <span className="search-shortcut" aria-hidden="true">/</span>
     </form>
-    {focused && normalized && <div className="search-results" role="listbox">
+    {focused && normalized && <div className="search-results">
       {results.length ? results.map(({ key, title, subtitle, link, icon: Icon }) => <button type="button" key={key} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(link)}>
         <span className="search-result-icon"><Icon size={16}/></span><span><strong>{title}</strong><small>{subtitle}</small></span><ChevronLeft size={15}/>
       </button>) : <div className="search-no-results">لا توجد نتائج مطابقة</div>}
@@ -101,20 +78,18 @@ function GlobalSearch() {
   </div>;
 }
 
-function Topbar({ onMenu, menuOpen }) {
+function Topbar() {
   const { hijriDate } = useApp();
   const route = useLocation();
-  const label = [...mainLinks, ...toolLinks].find((item) => item.to === '/' ? route.pathname === '/' : route.pathname.startsWith(item.to))?.label || 'الرئيسية';
+  const label = routeLabel(route.pathname);
   return <header className="topbar">
-    <div className="topbar-title">
-      <button type="button" className="mobile-menu icon-button" onClick={onMenu} aria-label="فتح القائمة" aria-controls="site-sidebar" aria-expanded={menuOpen}><Menu size={22}/></button>
-      <div className="mobile-brand"><Brand compact/></div>
-      <span className="topbar-root">الرئيسية</span><ChevronLeft size={14} className="breadcrumb-arrow"/><strong>{route.pathname === '/' ? 'نظرة عامة' : label}</strong>
-    </div>
-    <div className="topbar-actions">
-      <GlobalSearch/>
-      <Link to="/favorites" className="header-favorite" aria-label="المفضلة"><Bookmark size={18}/></Link>
-      <div className="topbar-date" title="التاريخ الهجري تقريبي وقد يختلف حسب الرؤية"><CalendarDays size={18}/><span>{hijriDate}</span></div>
+    <div className="topbar-inner">
+      <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'نور يومك يبدأ هنا' : label}</strong></div></div>
+      <div className="topbar-actions">
+        <GlobalSearch/>
+        <Link to="/favorites" className="header-favorite" aria-label="المفضلة"><Bookmark size={19}/></Link>
+        <div className="topbar-date" title="التاريخ الهجري تقريبي وقد يختلف حسب الرؤية"><CalendarDays size={17}/><span>{hijriDate}</span></div>
+      </div>
     </div>
   </header>;
 }
@@ -137,22 +112,56 @@ const bottomLinks = [
 function BottomNav() {
   const route = useLocation();
   const [open, setOpen] = useState(false);
+  const [indicator, setIndicator] = useState(null);
+  const [ripple, setRipple] = useState(null);
   const container = useRef(null);
+  const nav = useRef(null);
+  const moreButton = useRef(null);
   useEffect(() => { setOpen(false); }, [route.pathname]);
   useEffect(() => {
     if (!open) return undefined;
     const handlePointer = (event) => { if (!container.current?.contains(event.target)) setOpen(false); };
-    const handleKey = (event) => { if (event.key === 'Escape') setOpen(false); };
+    const handleKey = (event) => { if (event.key === 'Escape') { setOpen(false); moreButton.current?.focus(); } };
     document.addEventListener('pointerdown', handlePointer);
     window.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('pointerdown', handlePointer); window.removeEventListener('keydown', handleKey); };
   }, [open]);
+  // One sliding pill moves between controls rather than animating six blurred
+  // surfaces. This keeps the glass effect fluid and economical on mobile.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const active = open ? moreButton.current : nav.current?.querySelector('.bottom-link.active');
+      if (!active) return;
+      const next = { x: active.offsetLeft, y: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
+      setIndicator((previous) => previous && Object.keys(next).every((key) => previous[key] === next[key]) ? previous : next);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (observer && nav.current) observer.observe(nav.current);
+    return () => { window.removeEventListener('resize', measure); observer?.disconnect(); };
+  }, [route.pathname, open]);
+  useEffect(() => {
+    if (!ripple) return undefined;
+    const timer = window.setTimeout(() => setRipple(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [ripple]);
+  const makeRipple = (event) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setRipple({ x: event.clientX - bounds.left, y: event.clientY - bounds.top, id: performance.now() });
+  };
+  const isMoreActive = open || toolLinks.some((item) => route.pathname.startsWith(item.to));
   return <div className="bottom-nav-wrap" ref={container}>
-    {open && <div className="bottom-more" id="bottom-more-menu"><span>اكتشف المزيد</span>{toolLinks.map(({ to, label, icon: Icon }) => <Link to={to} key={to} onClick={() => setOpen(false)}><Icon size={18}/>{label}<ChevronLeft size={15}/></Link>)}<Link to="/quran" onClick={() => setOpen(false)}><BookText size={18}/>فهرس السور<ChevronLeft size={15}/></Link></div>}
-    <nav className="bottom-nav" aria-label="التنقل السفلي">
-      {bottomLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `bottom-link ${(isActive || (to === '/mushaf' && route.pathname.startsWith('/quran'))) ? 'active' : ''}`}><Icon size={19} strokeWidth={1.8}/><span>{label}</span></NavLink>)}
-      <button type="button" className={`bottom-link bottom-more-toggle ${open || toolLinks.some((item) => route.pathname.startsWith(item.to)) ? 'active' : ''}`} aria-expanded={open} aria-controls="bottom-more-menu" onClick={() => setOpen((value) => !value)}><MoreHorizontal size={20}/><span>المزيد</span></button>
+    <nav className="bottom-nav" ref={nav} aria-label="التنقل السفلي" onPointerDown={makeRipple}>
+      {indicator && <span className="nav-liquid-indicator" aria-hidden="true" style={{ width: indicator.width, height: indicator.height, transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)` }}/>}
+      {ripple && <span key={ripple.id} className="nav-water-ripple" aria-hidden="true" style={{ left: ripple.x, top: ripple.y }}/>}
+      {bottomLinks.map(({ to, label, icon: Icon }) => {
+        const isCurrent = to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
+        return <Link key={to} to={to} aria-current={isCurrent ? (route.pathname === to ? 'page' : 'location') : undefined} className={`bottom-link ${isCurrent && !open ? 'active' : ''}`}><Icon size={21} strokeWidth={1.8}/><span>{label}</span></Link>;
+      })}
+      <button ref={moreButton} type="button" className={`bottom-link bottom-more-toggle ${isMoreActive ? 'active' : ''}`} aria-expanded={open} aria-controls={open ? 'bottom-more-menu' : undefined} onClick={() => setOpen((value) => !value)}><LayoutGrid size={20}/><span>المزيد</span></button>
     </nav>
+    {open && <div className="bottom-more" id="bottom-more-menu"><span>اكتشف المزيد</span>{toolLinks.map(({ to, label, icon: Icon }) => <Link to={to} key={to} aria-current={route.pathname === to ? 'page' : undefined} onClick={() => setOpen(false)}><Icon size={19}/>{label}<ChevronLeft size={16}/></Link>)}<Link to="/quran" aria-current={route.pathname === '/quran' ? 'page' : undefined} onClick={() => setOpen(false)}><BookText size={19}/>فهرس السور<ChevronLeft size={16}/></Link></div>}
   </div>;
 }
 
@@ -172,20 +181,18 @@ function MiniPlayer() {
 }
 
 export function Layout() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const route = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); setMenuOpen(false); }, [route.pathname]);
+  const { track } = useApp();
+  const showMiniPlayer = track && route.pathname !== '/listen';
   useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKeyDown = (event) => { if (event.key === 'Escape') setMenuOpen(false); };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
-  return <div className="app-shell">
-    <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)}/>
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.title = route.pathname === '/' ? 'MR1 Islamic | مساحتك الإيمانية' : `${routeLabel(route.pathname)} | MR1 Islamic`;
+  }, [route.pathname]);
+  return <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''}`}>
+    <button className="skip-link" onClick={() => document.getElementById('main-content')?.focus()}>تخطَّ إلى المحتوى</button>
     <div className="app-main">
-      <Topbar onMenu={() => setMenuOpen(true)} menuOpen={menuOpen}/>
-      <main className="page-content"><Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense></main>
+      <Topbar/>
+      <main id="main-content" className="page-content" tabIndex={-1}><Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense></main>
       <Footer/>
     </div>
     <MiniPlayer/>

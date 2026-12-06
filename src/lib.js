@@ -1,7 +1,7 @@
 import { CalculationMethod, Coordinates, PrayerTimes, Qibla } from 'adhan';
 
 export const CITIES = [
-  { id: 'benha', label: 'بنها، مصر', latitude: 30.3549, longitude: 31.2011, timeZone: 'Africa/Cairo' },
+  { id: 'benha', label: 'بنها، مصر', latitude: 30.46083, longitude: 31.1875, timeZone: 'Africa/Cairo' },
   { id: 'cairo', label: 'القاهرة، مصر', latitude: 30.0444, longitude: 31.2357, timeZone: 'Africa/Cairo' },
   { id: 'alexandria', label: 'الإسكندرية، مصر', latitude: 31.2001, longitude: 29.9187, timeZone: 'Africa/Cairo' },
   { id: 'makkah', label: 'مكة المكرمة، السعودية', latitude: 21.3891, longitude: 39.8579, timeZone: 'Asia/Riyadh' },
@@ -168,24 +168,27 @@ export function formatAudioTime(value) {
 }
 
 export function getMoshaf(reciter) {
-  if (!reciter?.moshaf?.length) return null;
-  return reciter.moshaf.find((item) => item.rewaya_id === 1 && item.surah_total === 114 && item.name?.includes('مرتل'))
-    || reciter.moshaf.find((item) => item.rewaya_id === 1 && item.surah_total === 114)
-    || reciter.moshaf.find((item) => item.rewaya_id === 1)
-    || reciter.moshaf[0];
+  // Never prefer an insecure stream just because its edition is otherwise a
+  // better match; the reciter catalogue may contain more than one edition.
+  const choices = (reciter?.moshaf || []).filter((item) => /^https:\/\//i.test(item.server || ''));
+  return choices.find((item) => Number(item.rewaya_id) === 1 && Number(item.surah_total) === 114 && item.name?.includes('مرتل'))
+    || choices.find((item) => Number(item.rewaya_id) === 1 && Number(item.surah_total) === 114)
+    || choices.find((item) => Number(item.rewaya_id) === 1)
+    || choices[0] || null;
 }
 
 export function surahAvailable(moshaf, surah) {
-  if (!moshaf) return false;
-  if (!moshaf.surah_list) return moshaf.surah_total === 114;
-  return String(moshaf.surah_list).split(',').map(Number).includes(Number(surah));
+  const number = Number(surah);
+  if (!moshaf || !Number.isInteger(number) || number < 1 || number > 114) return false;
+  if (!moshaf.surah_list) return Number(moshaf.surah_total) === 114;
+  return String(moshaf.surah_list).split(',').map(Number).includes(number);
 }
 
 export function audioUrl(moshaf, surah) {
   if (!moshaf?.server || !surahAvailable(moshaf, surah)) return null;
   const server = moshaf.server.endsWith('/') ? moshaf.server : `${moshaf.server}/`;
   if (!/^https:\/\//i.test(server)) return null;
-  return `${server}${String(surah).padStart(3, '0')}.mp3`;
+  return `${server}${String(Number(surah)).padStart(3, '0')}.mp3`;
 }
 
 // The source has a few numeric counters that disagree with the repetition written
@@ -194,8 +197,27 @@ export function audioUrl(moshaf, surah) {
 // as one completion rather than repeating the whole multi-part paragraph.
 export function dhikrTracking(categoryId, item) {
   const key = `${categoryId}-${item.id}`;
-  const textCountCorrections = { '1-9': 7, '33-1': 3, '37-2': 3, '49-2': 7 };
-  const compositeItems = new Set(['2-8', '27-2', '27-4', '31-1', '42-1', '118-1', '124-1']);
+  const textCountCorrections = { '1-9': 7, '33-1': 3, '37-2': 3, '49-2': 7, '84-1': 100 };
+  // These entries have several parts or actions with different repetition counts.
+  // One completion tracks the whole set; the written instructions take priority.
+  const compositeItems = new Set(['2-8', '18-5', '27-1', '27-2', '27-4', '31-1', '42-1', '118-1', '124-1']);
   const composite = compositeItems.has(key);
   return { target: composite ? 1 : (textCountCorrections[key] || Math.max(1, Number(item.count) || 1)), composite };
+}
+
+// The former combined morning/evening counter used `1-<item>`; keep those
+// existing values as morning progress and give evening its own storage keys.
+export function dhikrProgressKey(categoryId, itemId, period = 'morning') {
+  return Number(categoryId) === 1 && period === 'evening'
+    ? `1-evening-${itemId}`
+    : `${categoryId}-${itemId}`;
+}
+
+// Only hide entries whose source text explicitly limits them to one period;
+// all other entries remain visible in both views without changing their text.
+export function dhikrItemPeriod(categoryId, itemId) {
+  if (Number(categoryId) !== 1) return null;
+  if ([19, 20, 21].includes(Number(itemId))) return 'morning';
+  if (Number(itemId) === 23) return 'evening';
+  return null;
 }

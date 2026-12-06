@@ -15,6 +15,7 @@ export default function Listening() {
   const currentChapter = chapters.find((chapter) => chapter.id === Number(selectedSurah));
   const trackChapter = chapters.find((chapter) => chapter.id === track?.surah);
   const currentIsTrack = track?.reciterId === reciter?.id && track?.surah === Number(selectedSurah);
+  const selectedIndex = available.findIndex((chapter) => chapter.id === Number(selectedSurah));
   useEffect(() => {
     if (available.length && !available.some((chapter) => chapter.id === Number(selectedSurah))) setSelectedSurah(available[0].id);
   }, [available, selectedSurah, setSelectedSurah]);
@@ -41,8 +42,8 @@ export default function Listening() {
       </div>
     </div>
     <div className="audio-player surface">
-      <div className="playing-info"><span className="playing-icon"><Music2 size={19}/></span><div><small>{track ? 'تستمع الآن' : 'جاهز للاستماع'}</small><strong>{track ? `سورة ${trackChapter?.name || ''}` : `سورة ${currentChapter?.name || ''}`}</strong><span>{track?.reciter || reciter?.name}</span></div></div>
-      <div className="audio-player-center"><div className="player-controls"><button onClick={() => step(-1)} aria-label="السورة السابقة"><SkipForward size={19}/></button><button className="main-play" onClick={doPlay} aria-label={currentIsTrack && audioPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}>{currentIsTrack && audioPlaying ? <Pause size={20} fill="currentColor"/> : <Play size={20} fill="currentColor"/>}</button><button onClick={() => step(1)} aria-label="السورة التالية"><SkipBack size={19}/></button></div><div className="audio-progress" dir="ltr"><span>{formatAudioTime(audioTime)}</span><input className="audio-range" type="range" min="0" max={Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : 0} value={Math.min(audioTime, Number.isFinite(audioDuration) ? audioDuration : 0)} onChange={(event) => seekAudio(event.target.value)} aria-label="موضع التلاوة"/><span>{formatAudioTime(audioDuration)}</span></div></div>
+      <div className="playing-info"><span className="playing-icon"><Music2 size={19}/></span><div><small>{track ? (audioPlaying ? 'تستمع الآن' : 'التلاوة المختارة') : 'جاهز للاستماع'}</small><strong>{track ? `سورة ${trackChapter?.name || ''}` : `سورة ${currentChapter?.name || ''}`}</strong><span>{track?.reciter || reciter?.name}</span></div></div>
+      <div className="audio-player-center"><div className="player-controls"><button onClick={() => step(-1)} disabled={selectedIndex <= 0} aria-label="السورة السابقة"><SkipForward size={19}/></button><button className="main-play" onClick={doPlay} disabled={!available.length} aria-label={currentIsTrack && audioPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}>{currentIsTrack && audioPlaying ? <Pause size={20} fill="currentColor"/> : <Play size={20} fill="currentColor"/>}</button><button onClick={() => step(1)} disabled={selectedIndex < 0 || selectedIndex >= available.length - 1} aria-label="السورة التالية"><SkipBack size={19}/></button></div><div className="audio-progress" dir="ltr"><span>{formatAudioTime(audioTime)}</span><input className="audio-range" type="range" min="0" max={Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : 0} value={Math.min(audioTime, Number.isFinite(audioDuration) ? audioDuration : 0)} onChange={(event) => seekAudio(event.target.value)} aria-label="موضع التلاوة"/><span>{formatAudioTime(audioDuration)}</span></div></div>
       <div className="audio-player-side"><Volume2 size={18}/><span>القرآن الكريم</span></div>
     </div>
     {audioError && <div className="inline-alert" role="status">{audioError}</div>}
@@ -52,11 +53,14 @@ export default function Listening() {
     {filtered.length ? <><div className="reciter-grid">{filtered.slice(0, visible).map((item, index) => {
       const selected = item.id === reciter?.id;
       const itemMoshaf = getMoshaf(item);
-      return <button className={`reciter-card surface ${selected ? 'selected' : ''}`} key={item.id} onClick={() => {
+      const itemIsTrack = track?.reciterId === item.id && track?.surah === Number(selectedSurah);
+      const playingThis = audioPlaying && itemIsTrack;
+      return <button className={`reciter-card surface ${selected ? 'selected' : ''}`} key={item.id} aria-label={`${playingThis ? 'إيقاف مؤقت لتلاوة' : 'تشغيل تلاوة'} ${item.name}`} onClick={() => {
         setSelectedReciterId(item.id);
+        if (itemIsTrack) { toggleAudio(); return; }
         const playable = surahAvailable(itemMoshaf, selectedSurah) ? Number(selectedSurah) : chapters.find((chapter) => surahAvailable(itemMoshaf, chapter.id))?.id;
         if (playable) playSurah(item, playable);
-      }}><span className={`reciter-avatar avatar-${index % 4}`}><Headphones size={21}/></span><span className="reciter-card-copy"><strong>{item.name}</strong><small>{itemMoshaf?.name || 'تلاوة قرآنية'}</small></span><span className="reciter-card-play">{selected && audioPlaying && currentIsTrack ? <Pause size={15} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}</span></button>;
+      }}><span className={`reciter-avatar avatar-${index % 4}`}><Headphones size={21}/></span><span className="reciter-card-copy"><strong>{item.name}</strong><small>{itemMoshaf?.name || 'تلاوة قرآنية'}</small></span><span className="reciter-card-play">{playingThis ? <Pause size={15} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}</span></button>;
     })}</div>{visible < filtered.length && <div className="load-more"><button className="button button-secondary" onClick={() => setVisible((count) => count + 12)}>عرض المزيد من القرّاء</button></div>}</> : <EmptyState title="لم نجد هذا القارئ" description="جرّب البحث باسم آخر."/>}
     <p className="source-note">الاستماع إلى التلاوات يحتاج إلى اتصال بالإنترنت.</p>
   </div>;

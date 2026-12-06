@@ -7,8 +7,10 @@ import {
 import { useApp } from '../store';
 import { featuredReciterIds } from '../data';
 import { formatGregorian, toArabic } from '../lib';
+import { calmHearts, easeAfterHardship } from '../quotes';
 import { FavoriteButton, SectionHeading } from '../components/UI';
 import { PrayerTimesCard } from '../components/PrayerWidgets';
+import WaterCanvas from '../components/WaterCanvas';
 
 const quickLinks = [
   { title: 'القرآن الكريم', description: 'تلاوة وتدبّر', to: '/quran', art: 'quran' },
@@ -25,6 +27,16 @@ const dailyCategories = [
   { id: 2, icon: MoonStar, subtitle: 'اختتم يومك بسكينة', tone: 'night' },
 ];
 
+function LiquidWaves() {
+  return <div className="hero-liquid" aria-hidden="true">
+    <WaterCanvas/>
+    <div className="hero-liquid-glow"/>
+    <svg className="liquid-wave liquid-wave-back" viewBox="0 0 1600 180" preserveAspectRatio="none"><path d="M0 98 C205 28 360 157 555 96 S900 32 1100 100 S1420 165 1600 88 V180 H0Z"/></svg>
+    <svg className="liquid-wave liquid-wave-front" viewBox="0 0 1600 180" preserveAspectRatio="none"><path d="M0 125 C220 70 380 156 560 112 S910 78 1100 124 S1410 157 1600 108 V180 H0Z"/></svg>
+    <span className="liquid-bubble bubble-one"/><span className="liquid-bubble bubble-two"/><span className="liquid-bubble bubble-three"/>
+  </div>;
+}
+
 export default function Dashboard() {
   const { now, location, lastRead, chapters, adhkar, reciters, playSurah } = useApp();
   const navigate = useNavigate();
@@ -33,26 +45,27 @@ export default function Dashboard() {
 
   return <div className="dashboard">
     <div className="welcome-row">
-      <div><div className="welcome-eyebrow"><span className="little-star">✦</span> أَهْلًا بِكَ فِي MR1</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ <span>✦</span></h1><p>مساحة هادئة لروحك، وخطوة أقرب إلى الله كل يوم.</p></div>
+      <div><div className="welcome-eyebrow"><span className="little-star">✦</span> أَهْلًا بِكَ فِي MR1</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ <span>✦</span></h1><p>كل يوم فرصة جديدة لتقترب أكثر.</p></div>
       <div className="welcome-date"><span className="date-icon"><Sun size={19}/></span><div><small>اليوم</small><strong>{formatGregorian(now, location.timeZone)}</strong></div></div>
     </div>
 
     <section className="hero-banner">
+      <LiquidWaves/>
       <div className="hero-content">
-        <div className="hero-label"><span>✦</span> رِحْلَتُكَ نَحْوَ السَّكِينَة</div>
-        <h2>لقلبٍ يَبحث عن <em>الطمأنينة</em></h2>
-        <p>قرآنك، أذكارك، وصلاتك... كل ما تحتاجه ليومٍ أقرب إلى الله، في مكان واحد.</p>
-        <div className="hero-actions"><Link to="/mushaf" className="button button-gold"><BookOpen size={17}/> ابدأ القراءة <ArrowLeft size={16}/></Link><Link to="/adhkar" className="button button-outline-light">تصفّح الأذكار <ChevronLeft size={16}/></Link></div>
-        <div className="hero-verse"><span>﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</span><small>الرعد · ٢٨</small></div>
+        <div className="hero-label"><span className="hero-label-dot"/> مَسَاحَةٌ تُشْبِهُ رُوحَكَ</div>
+        <h2>هُنا يَبدأ <em>نُورُك</em></h2>
+        <p>قرآنك، أذكارك، وصلاتك... كل ما يُضيء يومك، في مكان واحد.</p>
+        <div className="hero-actions"><Link to="/mushaf" className="button button-gold"><BookOpen size={19}/> ابدأ القراءة <ArrowLeft size={17}/></Link><Link to="/adhkar" className="button button-outline-light">تصفّح الأذكار <ChevronLeft size={17}/></Link></div>
+        <div className="hero-verse"><span>﴿ {calmHearts} ﴾</span><small>الرعد · ٢٨</small></div>
       </div>
-      <div className="hero-corner" aria-hidden="true"><span>MR1</span><small>YOUR DAILY LIGHT</small></div>
+      <div className="hero-corner" aria-hidden="true"><span>MR1</span><small>LIGHT FOR YOUR SOUL</small></div>
     </section>
 
     <section className="quick-section">
-      <div className="quick-top"><div><span>استكشف</span><h2>كل ما تحتاجه، أقرب إليك</h2></div><span className="quick-top-note">خطوات بسيطة، وأثر يبقى <span>✦</span></span></div>
+      <div className="quick-top"><div><span>مَسَاحَاتُكَ الإِيمَانِيَّة</span><h2>اكتشف ما يُنير يومك <i>✦</i></h2></div><span className="quick-top-note">كل ما تحب، أقرب إليك <span>↙</span></span></div>
       <div className="quick-grid">
-        {quickLinks.map(({ title, description, to, art }) => <Link key={title} to={to} className="quick-card">
-          <span className="quick-art"><img src={`/images/section-${art}.webp`} alt="" loading="lazy"/></span><span className="quick-copy"><strong>{title}</strong><small>{description}</small></span><span className="quick-arrow"><ArrowUpLeft size={16}/></span>
+        {quickLinks.map(({ title, description, to, art }, index) => <Link key={title} to={to} className={`quick-card quick-card-${art}`}>
+          <span className="quick-art"><img src={`/images/section-${art}.webp`} alt="" loading="lazy"/></span><span className="quick-card-index">{String(index + 1).padStart(2, '0')}</span><span className="quick-copy"><strong>{title}</strong><small>{description}</small></span><span className="quick-arrow"><ArrowUpLeft size={18}/></span>
         </Link>)}
       </div>
     </section>
@@ -79,7 +92,7 @@ export default function Dashboard() {
       <section className="verse-card">
         <div className="verse-card-top"><span><Sparkles size={15}/> آيَةٌ تَتَدَبَّرُهَا</span><FavoriteButton favorite={{ key: 'ayah-94-5', type: 'ayah', surah: 94, ayah: 5 }}/></div>
         <div className="verse-ornament" aria-hidden="true"><Sparkles size={20}/></div>
-        <p>فَإِنَّ مَعَ الْعُسْرِ يُسْرًا</p><small>سورة الشرح · الآية ٥</small>
+        <p>{easeAfterHardship}</p><small>سورة الشرح · الآية ٥</small>
         <Link to="/quran/94?ayah=5">اقرأ السورة <ArrowLeft size={15}/></Link>
       </section>
     </div>
