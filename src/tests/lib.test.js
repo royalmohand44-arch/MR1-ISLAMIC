@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, dhikrItemPeriod, dhikrProgressKey, dhikrTracking, findNextPrayer, formatTime, getMoshaf, normalizeArabic, qiblaBearing, surahAvailable } from '../lib';
+import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, dhikrItemPeriod, dhikrProgressKey, dhikrTracking, displayDhikrText, findNextPrayer, formatTime, getMoshaf, normalizeArabic, qiblaBearing, surahAvailable } from '../lib';
 import { fallbackReciters } from '../data';
 
 describe('Islamic content and search', () => {
@@ -25,6 +25,13 @@ describe('Islamic content and search', () => {
     for (const [file, expected] of Object.entries(files)) {
       expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(expected);
     }
+  });
+  it('corrects the documented vocalization in display without changing the source', () => {
+    const data = JSON.parse(readFileSync('src/content/adhkar.json', 'utf8'));
+    const item = data.find((category) => category.id === 1).array.find((entry) => entry.id === 24);
+    expect(item.text).toContain('نَبَيِّنَا');
+    expect(displayDhikrText(1, item)).toBe(item.text.replace('نَبَيِّنَا', 'نَبِيِّنَا'));
+    expect(displayDhikrText(2, item)).toBe(item.text);
   });
   it('keeps the counter consistent with explicit and composite adhkar instructions', () => {
     expect(dhikrTracking(1, { id: 9, count: 1 }).target).toBe(7);

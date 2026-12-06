@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, MoonStar, RotateCcw, Search, Sparkles, Sunrise, Sun } from 'lucide-react';
 import { useApp } from '../store';
-import { dhikrItemPeriod, dhikrProgressKey, dhikrTracking, normalizeArabic, toArabic } from '../lib';
+import { dhikrItemPeriod, dhikrProgressKey, dhikrTracking, displayDhikrText, normalizeArabic, toArabic } from '../lib';
 import { EmptyState, FavoriteButton, PageHeading } from '../components/UI';
 
 const special = [
@@ -64,11 +64,12 @@ export function AdhkarCategory() {
     <div className="dhikr-list">{visibleItems.map((item, index) => {
       const key = dhikrProgressKey(category.id, item.id, period);
       const { target, composite } = dhikrTracking(category.id, item);
+      const text = displayDhikrText(category.id, item);
       const done = Math.min(dhikrProgress[key] || 0, target);
       const complete = done >= target;
       return <article id={`dhikr-${item.id}`} className={`dhikr-card surface ${complete ? 'dhikr-complete' : ''}`} key={item.id}>
-        <div className="dhikr-card-head"><span className="dhikr-order">{toArabic(index + 1)}</span><span>الذِّكْرُ {toArabic(index + 1)}</span><div><button className="copy-button" aria-label="نسخ الذكر" title="نسخ الذكر" onClick={() => copyText(item.text)}><Copy size={16}/></button><FavoriteButton favorite={{ key: `dhikr-${category.id}-${item.id}`, type: 'dhikr', category: category.id, item: item.id }}/></div></div>
-        <p className="dhikr-text">{item.text}</p>
+        <div className="dhikr-card-head"><span className="dhikr-order">{toArabic(index + 1)}</span><span>الذِّكْرُ {toArabic(index + 1)}</span><div><button className="copy-button" aria-label="نسخ الذكر" title="نسخ الذكر" onClick={() => copyText(text)}><Copy size={16}/></button><FavoriteButton favorite={{ key: `dhikr-${category.id}-${item.id}`, type: 'dhikr', category: category.id, item: item.id }}/></div></div>
+        <p className="dhikr-text">{text}</p>
         <div className="dhikr-card-foot"><span>{composite ? 'ذكر مركّب · اتبع التكرارات في النص' : <>هدف العداد <strong>{toArabic(target)}</strong></>}</span><button className={`count-button ${complete ? 'completed' : ''}`} disabled={complete} onClick={() => incrementDhikr(key, target)}>{complete ? <><Check size={16}/> اكتمل</> : <>تسجيل إتمام <b>{toArabic(done)} / {toArabic(target)}</b></>}</button></div>
       </article>;
     })}</div>

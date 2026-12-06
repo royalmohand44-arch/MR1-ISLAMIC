@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, BookOpen, ChevronLeft, Heart, Sparkles } from 'lucide-react';
 import { useApp } from '../store';
-import { toArabic } from '../lib';
+import { displayDhikrText, toArabic } from '../lib';
 import { EmptyState, FavoriteButton, PageHeading } from '../components/UI';
 
 export default function Favorites() {
@@ -21,7 +21,7 @@ export default function Favorites() {
     if (favorite.type === 'dhikr') {
       const category = adhkar.find((item) => item.id === favorite.category);
       const item = category?.array.find((entry) => entry.id === favorite.item);
-      return item && { title: category.category, subtitle: item.text, to: `/adhkar/${category.id}?item=${item.id}`, icon: Sparkles, verse: true };
+      return item && { title: category.category, subtitle: displayDhikrText(category.id, item), to: `/adhkar/${category.id}?item=${item.id}`, icon: Sparkles, verse: true };
     }
     return null;
   };

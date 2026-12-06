@@ -191,8 +191,15 @@ export function audioUrl(moshaf, surah) {
   return `${server}${String(Number(surah)).padStart(3, '0')}.mp3`;
 }
 
+// Correct one documented vocalization error in the display and copied text;
+// the original dataset stays intact. Compare Hisn al-Muslim 98 on sunnah.com.
+export function displayDhikrText(categoryId, item) {
+  if (Number(categoryId) === 1 && Number(item.id) === 24) return item.text.replace('نَبَيِّنَا', 'نَبِيِّنَا');
+  return item.text;
+}
+
 // The source has a few numeric counters that disagree with the repetition written
-// explicitly in the same item. Keep the source text verbatim, but make the helper
+// explicitly in the same item. Keep the source dataset intact, but make the helper
 // counter agree with those unambiguous instructions. A composite set is tracked
 // as one completion rather than repeating the whole multi-part paragraph.
 export function dhikrTracking(categoryId, item) {

@@ -26,6 +26,21 @@ test('adhkar completion, saved favorites and daily progress survive reload', asy
   await expect(page.locator('#dhikr-2')).toBeVisible();
 });
 
+test('the documented vocalization correction is consistent in reading, copying and favorites', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mockApis(page);
+  await page.goto('/#/adhkar/1?item=24');
+  const card = page.locator('#dhikr-24');
+  await expect(card.locator('.dhikr-text')).toContainText('نَبِيِّنَا');
+  await expect(card.locator('.dhikr-text')).not.toContainText('نَبَيِّنَا');
+  await card.getByRole('button', { name: 'نسخ الذكر' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('نَبِيِّنَا');
+  await card.getByRole('button', { name: 'إضافة إلى المفضلة' }).click();
+  await page.goto('/#/favorites');
+  await expect(page.locator('.favorite-card')).toContainText('نَبِيِّنَا');
+  await expect(page.locator('.favorite-card')).not.toContainText('نَبَيِّنَا');
+});
+
 test('sick-visit counter follows the seven repetitions written in the source', async ({ page }) => {
   await mockApis(page);
   await page.goto('/#/adhkar/49');
