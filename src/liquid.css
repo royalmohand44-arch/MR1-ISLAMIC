@@ -1,5 +1,5 @@
-/* MR1 — a luminous, water-inspired interface. The moving glass is reserved
-   for navigation and decorative layers; reading surfaces stay still. */
+/* Shared layout rules retained for the feature pages. The current editorial
+   colors, type and component treatments are defined in editorial.css. */
 :root {
   --mr-ink: #121d42;
   --mr-ink-soft: #52607d;
@@ -10,7 +10,7 @@
   --mr-surface: #ffffff;
   color: var(--mr-ink);
   background: #f3f6ff;
-  font-family: 'Alexandria', sans-serif;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
 }
 body {
   background:
@@ -62,8 +62,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .brand-symbol svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 4px rgba(177,247,255,.6)); }
 .brand-copy { gap: 5px; }
-.brand-copy strong { color: #111b46; font: 700 23px/.95 'DM Sans', sans-serif; letter-spacing: -.03em; }
-.brand-copy strong span { color: #5268bd; font: 700 8px 'DM Sans', sans-serif; letter-spacing: .14em; vertical-align: 3px; }
+.brand-copy strong { color: #111b46; font: 700 23px/.95 'IBM Plex Mono', sans-serif; letter-spacing: -.03em; }
+.brand-copy strong span { color: #5268bd; font: 700 8px 'IBM Plex Mono', sans-serif; letter-spacing: .14em; vertical-align: 3px; }
 .brand-copy small { color: #6978a7; font-size: 9px; }
 .topbar-context { border-right: 1px solid #d5def1; padding-right: 20px; display: grid; gap: 6px; }
 .topbar-context span { color: #6b7a9b; font-size: 11px; }
@@ -147,7 +147,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 9px 13px; font-size: 11px; letter-spacing: 0;
 }
 .hero-label-dot { width: 7px; height: 7px; border-radius: 50%; background: #98efff; box-shadow: 0 0 12px #79edff; }
-.hero-content h2 { margin: 14px 0 5px; color: #fff; font: 700 clamp(52px, 5.5vw, 78px)/1.45 'Aref Ruqaa', serif; letter-spacing: 0; }
+.hero-content h2 { margin: 14px 0 5px; color: #fff; font: 700 clamp(52px, 5.5vw, 78px)/1.45 'IBM Plex Sans Arabic', serif; letter-spacing: 0; }
 .hero-content h2 em { color: #a0f3ff; font-style: normal; text-shadow: 0 4px 30px rgba(71,207,255,.38); }
 .hero-content > p { color: #e3ecff; font-size: 16px; line-height: 2; max-width: 510px; }
 .hero-actions { gap: 10px; margin-top: 24px; }
@@ -156,22 +156,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-verse span { font: 23px/1.8 'Amiri Quran',serif; }.hero-verse small { color: #c1d6ff; font-size: 11px; }
 .hero-corner { color: #d0efff; bottom: 27px; left: 32px; opacity: .9; z-index: 2; }
 .hero-corner span { font-size: 15px; }.hero-corner small { font-size: 8px; letter-spacing: .17em; }
-.hero-liquid { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.hero-water-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hero-liquid-glow {
-  position: absolute; width: 45%; height: 50%; bottom: -25%; left: 20%; border-radius: 50%;
-  background: rgba(60,184,255,.28); filter: blur(40px); animation: liquid-glow 8s ease-in-out infinite alternate;
-}
-.liquid-wave { position: absolute; bottom: -3px; left: -35%; width: 170%; height: 29%; opacity: .08; }
-.liquid-wave path { fill: #6ce7ff; }
-.liquid-wave-back { animation: liquid-flow 13s ease-in-out infinite alternate; }
-.liquid-wave-front { height: 23%; opacity: .07; animation: liquid-flow 9s ease-in-out infinite alternate-reverse; }
-.liquid-wave-front path { fill: #b6f6ff; }
-.liquid-bubble { position: absolute; border-radius: 50%; border: 1px solid rgba(212,251,255,.55); background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.75), rgba(86,196,255,.1) 38%, transparent 65%); box-shadow: inset -2px -2px 5px rgba(104,210,255,.3); animation: bubble-float 7s ease-in-out infinite alternate; }
-.bubble-one { width: 16px; height: 16px; left: 39%; bottom: 26%; }.bubble-two { width: 9px; height: 9px; left: 49%; bottom: 17%; animation-delay: -2s; }.bubble-three { width: 12px; height: 12px; left: 7%; bottom: 36%; animation-delay: -4s; }
-@keyframes liquid-flow { from { transform: translate3d(-3%,0,0); } to { transform: translate3d(7%,0,0); } }
-@keyframes liquid-glow { from { transform: translate3d(-9%,0,0) scale(.9); opacity:.6; } to { transform: translate3d(12%,-10%,0) scale(1.15); opacity:1; } }
-@keyframes bubble-float { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(8px,-22px,0); } }
 .quick-section { margin-top: 45px; }
 .quick-top { margin-bottom: 19px; gap: 20px; }
 .quick-top > div > span, .section-eyebrow { color: #4863d0; font-size: 11px; letter-spacing: .02em; }
@@ -193,7 +177,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .quick-copy { position: absolute; right: 20px; left: 20px; bottom: 19px; z-index: 2; display: grid; gap: 7px; }
 .quick-copy strong { color: #fff; font-size: 18px; line-height: 1.5; white-space: normal; }
 .quick-copy small { color: #e0eaff; font-size: 12px; line-height: 1.5; white-space: normal; }
-.quick-card-index { position: absolute; top: 18px; right: 19px; z-index: 2; color: rgba(255,255,255,.8); font: 700 11px 'DM Sans',sans-serif; letter-spacing: .14em; }
+.quick-card-index { position: absolute; top: 18px; right: 19px; z-index: 2; color: rgba(255,255,255,.8); font: 700 11px 'IBM Plex Mono',sans-serif; letter-spacing: .14em; }
 .quick-arrow { display: grid; place-items: center; position: absolute; z-index: 2; left: 16px; top: 15px; width: 36px; height: 36px; border-radius: 50%; color: #fff; border: 1px solid rgba(255,255,255,.5); background: rgba(10,24,78,.24); }
 .dashboard-main-grid, .dashboard-lower-grid { grid-template-columns: minmax(0,1.35fr) minmax(300px,.75fr); gap: 18px; }
 .dashboard-main-grid { margin-top: 20px; }
@@ -214,7 +198,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .reading-card:before { display: none; }.reading-card:after { color: rgba(170,242,255,.1); }
 .reading-content { padding: 28px; }.reading-kicker { color: #a9efff; font-size: 11px; }
-.reading-content h3 { color: #fff; font: 700 30px/1.5 'Aref Ruqaa',serif; margin: 10px 0 5px; }
+.reading-content h3 { color: #fff; font: 700 30px/1.5 'IBM Plex Sans Arabic',serif; margin: 10px 0 5px; }
 .reading-content p,.reading-last { color: #d1e2ff; font-size: 12px; }.reading-content > a { color: #a8efff; font-size: 13px; }
 .dashboard-lower-grid { margin-top: 48px; }
 .section-heading { margin-bottom: 18px; }.section-heading p { color: #657493; font-size: 13px; margin-top: 5px; }
@@ -321,8 +305,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mushaf-verse-mark { color: #3555a3; background: #f6f8f5; border-color: #91a4c4; }.mushaf-verse-mark:hover { color: #fff; background: #3556c1; }.mushaf-paper-footer strong { border-color: #aab8ca; }
 .mushaf-below,.mushaf-edition-note { color: #63728e; font-size: 12px; }.mushaf-below a { color: #3555c4; }
 
-/* A single floating liquid-glass dock. Blur is progressive enhancement, with
-   a readable opaque fallback and a separate sharp, animated active pill. */
+/* Shared geometry for the persistent navigation; its final appearance is
+   defined by the active editorial theme. */
 .bottom-nav-wrap { position: fixed; z-index: 40; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(735px,calc(100vw - 32px)); }
 .bottom-nav {
   position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px;
@@ -336,15 +320,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .bottom-nav { background: linear-gradient(120deg,rgba(247,251,255,.77),rgba(224,237,255,.71)); }
 }
 .bottom-nav:before { content: ''; position: absolute; inset: 0 4% auto; height: 42%; z-index: 0; pointer-events: none; border-radius: 50%; background: linear-gradient(180deg,rgba(255,255,255,.38),transparent); }
-.nav-liquid-indicator {
-  position: absolute; top: 0; left: 0; z-index: 0; border-radius: 20px; pointer-events: none;
-  background: linear-gradient(135deg,#6686ff 0%,#3b60e8 44%,#2542b9 100%);
-  box-shadow: inset 0 1px 1px rgba(255,255,255,.65), inset 0 -3px 9px rgba(10,37,124,.22), 0 6px 15px rgba(37,68,179,.25);
-  transition: transform .58s cubic-bezier(.2,1.3,.3,1), width .35s ease, height .35s ease;
-}
-.nav-liquid-indicator:after { content: ''; position: absolute; inset: 3px 7px 55%; border-radius: 50%; background: linear-gradient(180deg,rgba(255,255,255,.23),transparent); }
-.nav-water-ripple { position: absolute; z-index: 1; width: 160px; height: 160px; border-radius: 50%; pointer-events: none; border: 1px solid rgba(255,255,255,.72); background: radial-gradient(circle,rgba(255,255,255,.35),rgba(98,202,255,.14) 38%,transparent 66%); animation: water-ripple .8s ease-out forwards; }
-@keyframes water-ripple { from { opacity: .85; transform: translate(-50%,-50%) scale(.05); } to { opacity: 0; transform: translate(-50%,-50%) scale(1); } }
 .bottom-link { position: relative; z-index: 2; min-height: 58px; gap: 5px; border-radius: 20px; color: #40547d; background: transparent; font-size: 11px; line-height: 1.1; }
 .bottom-link:hover { color: #1e399e; background: rgba(255,255,255,.25); }.bottom-link.active,.bottom-link.active:hover { color: #fff; background: transparent; }
 .bottom-link svg { transition: transform .25s ease; }.bottom-link:active svg { transform: scale(.86); }
@@ -399,7 +374,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero-actions { gap: 8px; margin-top: 17px; flex-wrap: wrap; }.hero-actions .button { min-height: 44px; padding-inline: 12px; font-size: 11px; }
   .hero-verse { margin-top: 18px; gap: 7px; }.hero-verse span { font-size: 19px; }.hero-verse small { font-size: 10px; }
   .hero-corner { display: flex; left: 20px; bottom: 20px; }.hero-corner span { font-size: 12px; }.hero-corner small { font-size: 7px; }
-  .liquid-wave { height: 21%; }.liquid-wave-front { height: 17%; }
   .quick-section { margin-top: 35px; }.quick-top { margin-bottom: 15px; }.quick-top h2 { font-size: 24px; }.quick-top-note { display: none; }
   .quick-grid { gap: 10px; }.quick-card { min-height: 175px; border-radius: 19px; }.quick-card:first-child { min-height: 205px; }.quick-copy { right: 14px; left: 14px; bottom: 13px; gap: 4px; }.quick-copy strong { font-size: 15px; line-height: 1.5; }.quick-copy small { font-size: 11px; }.quick-card-index { right: 14px; top: 13px; font-size: 10px; }.quick-arrow { display: grid; width: 31px; height: 31px; top: 11px; left: 11px; }
   .dashboard-main-grid { margin-top: 14px; gap: 13px; }.prayer-card { padding: 18px 13px; }.card-title-line h3 { font-size: 15px; }.card-title-line p { font-size: 11px; }.prayer-card-head .subtle-link { font-size: 11px; }
@@ -416,7 +390,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .dhikr-detail-hero { padding: 20px 16px; }.dhikr-detail-hero h1 { font-size: 20px; }.dhikr-progress strong { font-size: 12px; }.dhikr-progress span,.dhikr-progress button,.dhikr-hint { font-size: 11px; }.dhikr-card { padding: 14px; }.dhikr-text { font-size: 22px; }
   .audio-studio { padding: 23px; }.audio-art { width: 105px; height: 105px; }.audio-studio-content h2 { font-size: 24px; }.audio-studio-content > p { font-size: 12px; }.audio-selects label,.audio-selects select { font-size: 11px; }.audio-selects select { height: 42px; }
   .next-prayer-banner { min-height: 235px; padding: 23px; }.next-banner-copy h2 { font-size: 26px; }.next-countdown strong { font-size: 27px; }.schedule-section { padding: 18px 12px; }.schedule-grid { gap: 4px; }.schedule-item { min-height: 115px; gap: 6px; font-size: 10px; }.schedule-item strong { font-size: 11px; }.schedule-item small { font-size: 8px; }.schedule-foot { font-size: 10px; }.location-settings label,.location-settings > small { font-size: 11px; }
-  .bottom-nav-wrap { width: calc(100vw - 18px); bottom: max(9px, env(safe-area-inset-bottom)); }.bottom-nav { padding: 5px; gap: 0; border-radius: 23px; }.bottom-link { min-height: 55px; gap: 4px; font-size: 9px; border-radius: 17px; }.bottom-link svg { width: 19px; height: 19px; }.nav-liquid-indicator { border-radius: 17px; }.bottom-more { width: min(250px,calc(100vw - 22px)); }
+  .bottom-nav-wrap { width: calc(100vw - 18px); bottom: max(9px, env(safe-area-inset-bottom)); }.bottom-nav { padding: 5px; gap: 0; border-radius: 23px; }.bottom-link { min-height: 55px; gap: 4px; font-size: 9px; border-radius: 17px; }.bottom-link svg { width: 19px; height: 19px; }.bottom-more { width: min(250px,calc(100vw - 22px)); }
   .mini-player { bottom: calc(max(9px, env(safe-area-inset-bottom)) + 78px); right: 10px; left: 10px; }.toast { bottom: calc(max(9px, env(safe-area-inset-bottom)) + 79px); left: 10px; }
   .mushaf-controls { padding: 12px; }.mushaf-controls-label small { font-size: 10px; }.mushaf-controls-actions { width: 100%; }.mushaf-surah-select select { max-width: 155px; font-size: 11px; }.mushaf-font-controls { font-size: 10px; }.mushaf-font-controls button { width: 38px; height: 38px; }
   .mushaf-navigation > a,.mushaf-navigation > button { min-height: 38px; }.mushaf-navigation form { font-size: 10px; }.mushaf-navigation input,.mushaf-navigation form button { height: 38px; }.mushaf-below,.mushaf-edition-note { font-size: 11px; }
@@ -428,16 +402,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (prefers-reduced-motion: reduce) {
   *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .hero-liquid-glow,.liquid-wave,.liquid-bubble { animation: none !important; }
-  .hero-water-canvas { display: none; }
-  .nav-water-ripple { display: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .bottom-nav,.bottom-more { background: #f7faff; border-color: #7a8dc0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (forced-colors: active) {
   .bottom-nav,.bottom-more { background: Canvas; color: CanvasText; border: 1px solid CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .nav-liquid-indicator { background: Highlight; }.bottom-link.active { color: HighlightText; }
+  .bottom-link.active { color: HighlightText; }
   .dhikr-period-options button[aria-pressed='true'] { border: 2px solid Highlight; text-decoration: underline; }
 }
 

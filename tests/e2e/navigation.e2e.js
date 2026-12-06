@@ -3,7 +3,7 @@ import { mockApis } from './mocks.js';
 
 test.beforeEach(async ({ page }) => { await mockApis(page); });
 
-test('the glass dock replaces the drawer and its more menu works by keyboard and pointer', async ({ page }) => {
+test('the editorial dock and its more menu work by keyboard and pointer', async ({ page }) => {
   await page.goto('/#/');
   await expect(page.locator('.hero-banner')).toBeVisible();
   await expect(page.locator('.sidebar, .mobile-menu, .sidebar-backdrop')).toHaveCount(0);
@@ -11,7 +11,8 @@ test('the glass dock replaces the drawer and its more menu works by keyboard and
   const more = dock.getByRole('button', { name: 'المزيد' });
   await expect(dock.getByRole('link')).toHaveCount(5);
   await expect(dock.getByRole('link', { name: 'الرئيسية' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.nav-liquid-indicator')).toBeVisible();
+  await expect(dock.locator('.bottom-link.active')).toHaveCount(1);
+  await expect(dock).toHaveCSS('backdrop-filter', 'none');
 
   await more.focus();
   await page.keyboard.press('Enter');
@@ -23,7 +24,7 @@ test('the glass dock replaces the drawer and its more menu works by keyboard and
   await expect(more).toHaveAttribute('aria-expanded', 'false');
 
   await more.click();
-  await expect(page.locator('.nav-water-ripple')).toBeVisible();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
   await page.locator('.bottom-more').getByRole('link', { name: 'المسبحة الإلكترونية' }).click();
   await expect(page).toHaveURL(/#\/tasbih$/);
   await expect(page.getByRole('button', { name: 'اضغط للتسبيح' })).toBeVisible();

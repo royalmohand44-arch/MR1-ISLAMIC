@@ -88,37 +88,29 @@ test('individual surah has an online fallback if local Quran is unavailable', as
   await expect(page.locator('.ayah-card').first()).toContainText('اختبار 1');
 });
 
-test('hero water runs, reacts to pointer, pauses offscreen and respects reduced motion', async ({ page }) => {
+test('editorial artwork and the supplied brand load while reduced motion stays quiet', async ({ page }) => {
   await mockApis(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#/');
   const hero = page.locator('.hero-banner');
-  const canvas = page.locator('.hero-water-canvas');
+  const artwork = hero.locator('.hero-art-board img');
+  const mark = page.locator('.topbar .brand-symbol img');
   await expect(hero).toBeVisible();
-  const uniform = async (name) => canvas.evaluate((el, uniformName) => {
-    const gl = el.getContext('webgl');
-    const program = gl?.getParameter(gl.CURRENT_PROGRAM);
-    return program ? gl.getUniform(program, gl.getUniformLocation(program, uniformName)) : null;
-  }, name);
-  await expect.poll(() => uniform('time')).toBeGreaterThan(0);
-  const initial = await uniform('time');
-  await expect.poll(() => uniform('time')).toBeGreaterThan(initial + 0.1);
-  const bounds = await hero.boundingBox();
-  await page.mouse.click(bounds.x + 12, bounds.y + bounds.height - 12);
-  await expect.poll(() => uniform('tapAge')).toBeGreaterThanOrEqual(0);
-  await expect.poll(() => uniform('tapAge')).toBeLessThan(2);
-  await page.locator('.footer').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  const stopped = await uniform('time');
-  await page.waitForTimeout(400);
-  expect(await uniform('time')).toBe(stopped);
-  await hero.scrollIntoViewIfNeeded();
-  await expect.poll(() => uniform('time')).toBeGreaterThan(stopped);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(canvas).toBeHidden();
-  await expect(page.locator('.liquid-wave').first()).toHaveCSS('animation-name', 'none');
+  await expect(artwork).toHaveAttribute('src', '/images/editorial-hero.webp');
+  await expect(mark).toHaveAttribute('src', '/images/mr1-mark.webp');
+  await expect.poll(() => artwork.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => mark.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.hero-water-canvas, .nav-water-ripple')).toHaveCount(0);
+  await page.locator('.quick-card').first().hover();
+  await expect(page.locator('.quick-card').first()).toHaveCSS('transform', 'none');
+  const instagram = page.locator('.footer-social');
+  await expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/iammuhannd/');
+  await instagram.scrollIntoViewIfNeeded();
+  await expect.poll(() => instagram.locator('img').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  expect((await instagram.locator('img').boundingBox()).width).toBeGreaterThanOrEqual(160);
 });
 
-test('the hero and dock remain usable when WebGL is unavailable', async ({ page }) => {
+test('the hero and navigation remain usable without the illustration or WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
@@ -126,21 +118,9 @@ test('the hero and dock remain usable when WebGL is unavailable', async ({ page 
     };
   });
   await mockApis(page);
+  await page.route('**/images/editorial-hero.webp', (route) => route.abort());
   await page.goto('/#/');
-  await expect(page.locator('.hero-banner')).toHaveCSS('background-image', /brand-hero\.webp/);
   await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
-  await page.locator('.hero-banner').getByRole('link', { name: /ابدأ القراءة/ }).click();
-  await expect(page.locator('.mushaf-paper')).toBeVisible();
-});
-
-test('losing a WebGL context leaves the still artwork and navigation usable', async ({ page }) => {
-  await mockApis(page);
-  await page.goto('/#/');
-  const canvas = page.locator('.hero-water-canvas');
-  await expect.poll(() => canvas.evaluate((el) => !!el.getContext('webgl')?.getParameter(el.getContext('webgl').CURRENT_PROGRAM))).toBe(true);
-  await canvas.evaluate((el) => el.getContext('webgl').getExtension('WEBGL_lose_context').loseContext());
-  await expect.poll(() => canvas.evaluate((el) => el.getContext('webgl').isContextLost())).toBe(true);
-  await expect(page.locator('.hero-banner')).toHaveCSS('background-image', /brand-hero\.webp/);
   await page.locator('.hero-banner').getByRole('link', { name: /ابدأ القراءة/ }).click();
   await expect(page.locator('.mushaf-paper')).toBeVisible();
 });

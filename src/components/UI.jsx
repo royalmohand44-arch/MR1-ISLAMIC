@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
@@ -28,15 +28,9 @@ const routeLabel = (path) => [...mainLinks, ...toolLinks]
   .find((item) => item.to === '/' ? path === '/' : path === item.to || path.startsWith(`${item.to}/`))?.label || 'الرئيسية';
 
 export function Brand({ compact = false }) {
-  return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label={compact ? 'MR1 الرئيسية' : 'MR1 ISLAMIC نُورٌ لِكُلِّ يَوْم — الرئيسية'}>
-    <span className="brand-symbol" aria-hidden="true">
-      <svg viewBox="0 0 46 46" fill="none">
-        <path d="M23 2.7 28.7 8.9 37 9l.1 8.3 6.2 5.7-6.2 5.7L37 37l-8.3.1L23 43.3l-5.7-6.2L9 37l-.1-8.3L2.7 23l6.2-5.7L9 9l8.3-.1L23 2.7Z" stroke="currentColor" strokeWidth="1.2"/>
-        <path d="M26.3 12.7a11 11 0 1 0 7.1 19.1A10.1 10.1 0 0 1 26.3 12.7Z" fill="currentColor"/>
-        <path d="m30.6 11 .65 2.15 2.2.66-2.2.65-.65 2.16-.65-2.16-2.2-.65 2.2-.66.65-2.15Z" fill="currentColor"/>
-      </svg>
-    </span>
-    {!compact && <span className="brand-copy"><strong>MR1 <span>ISLAMIC</span></strong><small>نُورٌ لِكُلِّ يَوْم</small></span>}
+  return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label="MR1 ISLAMIC — الرئيسية">
+    <span className="brand-symbol" aria-hidden="true"><img src="/images/mr1-mark.webp" alt="" width="800" height="407"/></span>
+    {!compact && <span className="brand-copy"><strong>ISLAMIC</strong><small>نُورٌ لِكُلِّ يَوْم</small></span>}
   </Link>;
 }
 
@@ -99,8 +93,17 @@ function Topbar() {
 
 export function Footer() {
   return <footer className="footer">
-    <span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✦</span> صُنع ليكون الخير أقرب إليك</span>
-    <div className="footer-legal">النص القرآني © 2007–2021 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></div>
+    <div className="footer-top">
+      <div className="footer-intro"><Brand/><p>مساحة تجمع ما يُنير يومك،<br/>لتكون أقرب إلى الخير كل يوم.</p><span className="footer-signature" aria-hidden="true">MR1 ISLAMIC <b>✳</b> A LITTLE CLOSER, EVERY DAY</span></div>
+      <div className="footer-explore"><strong>ابدأ من هنا</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/library">مكتبة الحديث</Link></div>
+      <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noreferrer">
+        <img src="/images/instagram-qr.png" alt="" width="720" height="827" loading="lazy"/>
+        <span><small>لِنَبْقَ عَلَى تَوَاصُل</small><strong>تابعنا على<br/>إنستغرام <ArrowUpLeft size={16}/></strong><b dir="ltr">@iammuhannd</b><span className="sr-only">، يفتح في نافذة جديدة</span></span>
+      </a>
+    </div>
+    <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✳</span> صُنع ليكون الخير أقرب إليك</span>
+      <div className="footer-legal">النص القرآني © 2007–2021 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></div>
+    </div>
   </footer>;
 }
 
@@ -115,10 +118,7 @@ const bottomLinks = [
 function BottomNav() {
   const route = useLocation();
   const [open, setOpen] = useState(false);
-  const [indicator, setIndicator] = useState(null);
-  const [ripple, setRipple] = useState(null);
   const container = useRef(null);
-  const nav = useRef(null);
   const moreButton = useRef(null);
   useEffect(() => { setOpen(false); }, [route.pathname]);
   useEffect(() => {
@@ -129,35 +129,9 @@ function BottomNav() {
     window.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('pointerdown', handlePointer); window.removeEventListener('keydown', handleKey); };
   }, [open]);
-  // One sliding pill moves between controls rather than animating six blurred
-  // surfaces. This keeps the glass effect fluid and economical on mobile.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const active = open ? moreButton.current : nav.current?.querySelector('.bottom-link.active');
-      if (!active) return;
-      const next = { x: active.offsetLeft, y: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
-      setIndicator((previous) => previous && Object.keys(next).every((key) => previous[key] === next[key]) ? previous : next);
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    if (observer && nav.current) observer.observe(nav.current);
-    return () => { window.removeEventListener('resize', measure); observer?.disconnect(); };
-  }, [route.pathname, open]);
-  useEffect(() => {
-    if (!ripple) return undefined;
-    const timer = window.setTimeout(() => setRipple(null), 900);
-    return () => window.clearTimeout(timer);
-  }, [ripple]);
-  const makeRipple = (event) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    setRipple({ x: event.clientX - bounds.left, y: event.clientY - bounds.top, id: performance.now() });
-  };
   const isMoreActive = open || toolLinks.some((item) => route.pathname.startsWith(item.to));
   return <div className="bottom-nav-wrap" ref={container}>
-    <nav className="bottom-nav" ref={nav} aria-label="التنقل السفلي" onPointerDown={makeRipple}>
-      {indicator && <span className="nav-liquid-indicator" aria-hidden="true" style={{ width: indicator.width, height: indicator.height, transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)` }}/>}
-      {ripple && <span key={ripple.id} className="nav-water-ripple" aria-hidden="true" style={{ left: ripple.x, top: ripple.y }}/>}
+    <nav className="bottom-nav" aria-label="التنقل السفلي">
       {bottomLinks.map(({ to, label, icon: Icon }) => {
         const isCurrent = to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
         return <Link key={to} to={to} aria-current={isCurrent ? (route.pathname === to ? 'page' : 'location') : undefined} className={`bottom-link ${isCurrent && !open ? 'active' : ''}`}><Icon size={21} strokeWidth={1.8}/><span>{label}</span></Link>;
@@ -212,18 +186,17 @@ export function SectionHeading({ eyebrow, title, subtitle, to, action = 'عرض 
   </div>;
 }
 
-const sectionArtwork = {
-  quran: 'section-quran', mushaf: 'section-quran', adhkar: 'section-adhkar', listen: 'section-listen',
-  prayer: 'section-prayer', qibla: 'section-qibla', tasbih: 'section-tasbih', favorites: 'section-favorites',
-  memorize: 'section-memorize', calendar: 'section-calendar', library: 'section-library',
+const sectionNumbers = {
+  quran: '01', mushaf: '01', memorize: '02', adhkar: '03', prayer: '04',
+  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10',
 };
 
 export function PageHeading({ eyebrow, title, description, icon: Icon, children }) {
   const route = useLocation();
-  const art = sectionArtwork[route.pathname.split('/')[1]];
-  return <div className="page-heading">
+  const section = route.pathname.split('/')[1];
+  return <div className={`page-heading page-heading-${section}`}>
     <div className="page-heading-copy"><span className="page-eyebrow">{Icon && <Icon size={15}/>} {eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
-    {art && <div className="page-heading-visual"><img src={`/images/${art}.webp`} alt="" aria-hidden="true"/></div>}
+    <div className="page-heading-visual" aria-hidden="true"><span className="page-visual-number">{sectionNumbers[section]}</span><span className="page-visual-icon">{Icon && <Icon size={34} strokeWidth={1.5}/>}</span><span className="page-visual-star">✳</span></div>
     {children && <div className="page-heading-actions">{children}</div>}
   </div>;
 }

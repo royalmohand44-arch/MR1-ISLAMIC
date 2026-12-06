@@ -11,10 +11,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/alexandria": "^5.3.0",
     "@fontsource/amiri-quran": "^5.2.5",
-    "@fontsource/aref-ruqaa": "^5.3.0",
-    "@fontsource/dm-sans": "^5.2.6",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "adhan": "^4.4.6",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",

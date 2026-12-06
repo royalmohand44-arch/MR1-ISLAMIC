@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowUpLeft, BookOpen, ChevronLeft, CircleDot, Clock3, Headphones,
-  MoonStar, Play, Sparkles, Sun, Sunrise,
+  ArrowLeft, ArrowUpLeft, BookOpen, Bookmark, CalendarDays, ChevronLeft, CircleDot,
+  Clock3, Compass, Headphones, LibraryBig, MoonStar, Play, Repeat2, Sparkles, Sun, Sunrise,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { featuredReciterIds } from '../data';
@@ -10,35 +10,24 @@ import { formatGregorian, toArabic } from '../lib';
 import { calmHearts, easeAfterHardship } from '../quotes';
 import { FavoriteButton, SectionHeading } from '../components/UI';
 import { PrayerTimesCard } from '../components/PrayerWidgets';
-import WaterCanvas from '../components/WaterCanvas';
 
 const quickLinks = [
-  { title: 'القرآن الكريم', description: 'تلاوة وتدبّر', to: '/quran', art: 'quran' },
-  { title: 'مساحة الحفظ', description: 'آيةً آية، وبوتيرتك', to: '/memorize', art: 'memorize' },
-  { title: 'الأذكار والأدعية', description: 'حصنك في كل حين', to: '/adhkar', art: 'adhkar' },
-  { title: 'مواقيت الصلاة', description: 'صلاتك في وقتها', to: '/prayer', art: 'prayer' },
-  { title: 'التقويم الهجري', description: 'أيامك ومواقيتك', to: '/calendar', art: 'calendar' },
-  { title: 'استمع للقرآن', description: 'تلاوات تلامس الروح', to: '/listen', art: 'listen' },
-  { title: 'اتجاه القبلة', description: 'وجهتك إلى البيت العتيق', to: '/qibla', art: 'qibla' },
-  { title: 'المسبحة الإلكترونية', description: 'ذكرٌ لا ينقطع', to: '/tasbih', art: 'tasbih' },
-  { title: 'مكتبة الحديث', description: 'بوابتك إلى المراجع', to: '/library', art: 'library' },
-  { title: 'المفضلة', description: 'محفوظاتك القريبة لقلبك', to: '/favorites', art: 'favorites' },
+  { title: 'القرآن الكريم', description: 'تلاوة وتدبّر', to: '/quran', art: 'quran', icon: BookOpen },
+  { title: 'مساحة الحفظ', description: 'آيةً آية، وبوتيرتك', to: '/memorize', art: 'memorize', icon: Repeat2 },
+  { title: 'الأذكار والأدعية', description: 'حصنك في كل حين', to: '/adhkar', art: 'adhkar', icon: Sparkles },
+  { title: 'مواقيت الصلاة', description: 'صلاتك في وقتها', to: '/prayer', art: 'prayer', icon: Clock3 },
+  { title: 'التقويم الهجري', description: 'أيامك ومواقيتك', to: '/calendar', art: 'calendar', icon: CalendarDays },
+  { title: 'استمع للقرآن', description: 'تلاوات تلامس الروح', to: '/listen', art: 'listen', icon: Headphones },
+  { title: 'اتجاه القبلة', description: 'وجهتك إلى البيت العتيق', to: '/qibla', art: 'qibla', icon: Compass },
+  { title: 'المسبحة الإلكترونية', description: 'ذكرٌ لا ينقطع', to: '/tasbih', art: 'tasbih', icon: CircleDot },
+  { title: 'مكتبة الحديث', description: 'بوابتك إلى المراجع', to: '/library', art: 'library', icon: LibraryBig },
+  { title: 'المفضلة', description: 'محفوظاتك القريبة لقلبك', to: '/favorites', art: 'favorites', icon: Bookmark },
 ];
 const dailyCategories = [
   { id: 1, icon: Sunrise, subtitle: 'ابدأ يومك وأنهه بذكر الله', tone: 'morning' },
   { id: 27, icon: Sparkles, subtitle: 'طمأنينة بعد كل صلاة', tone: 'after' },
   { id: 2, icon: MoonStar, subtitle: 'اختتم يومك بسكينة', tone: 'night' },
 ];
-
-function LiquidWaves() {
-  return <div className="hero-liquid" aria-hidden="true">
-    <WaterCanvas/>
-    <div className="hero-liquid-glow"/>
-    <svg className="liquid-wave liquid-wave-back" viewBox="0 0 1600 180" preserveAspectRatio="none"><path d="M0 98 C205 28 360 157 555 96 S900 32 1100 100 S1420 165 1600 88 V180 H0Z"/></svg>
-    <svg className="liquid-wave liquid-wave-front" viewBox="0 0 1600 180" preserveAspectRatio="none"><path d="M0 125 C220 70 380 156 560 112 S910 78 1100 124 S1410 157 1600 108 V180 H0Z"/></svg>
-    <span className="liquid-bubble bubble-one"/><span className="liquid-bubble bubble-two"/><span className="liquid-bubble bubble-three"/>
-  </div>;
-}
 
 export default function Dashboard() {
   const { now, location, lastRead, chapters, adhkar, reciters, playSurah } = useApp();
@@ -48,27 +37,33 @@ export default function Dashboard() {
 
   return <div className="dashboard">
     <div className="welcome-row">
-      <div><div className="welcome-eyebrow"><span className="little-star">✦</span> أَهْلًا بِكَ فِي MR1</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ <span>✦</span></h1><p>كل يوم فرصة جديدة لتقترب أكثر.</p></div>
+      <div><div className="welcome-eyebrow"><span className="little-star">✳</span> أَهْلًا بِكَ فِي MR1</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ</h1><p>كل يوم فرصة جديدة لتقترب أكثر.</p></div>
       <div className="welcome-date"><span className="date-icon"><Sun size={19}/></span><div><small>اليوم</small><strong>{formatGregorian(now, location.timeZone)}</strong></div></div>
     </div>
 
-    <section className="hero-banner">
-      <LiquidWaves/>
+    <section className="hero-banner" aria-labelledby="hero-title">
       <div className="hero-content">
-        <div className="hero-label"><span className="hero-label-dot"/> مَسَاحَةٌ تُشْبِهُ رُوحَكَ</div>
-        <h2>هُنا يَبدأ <em>نُورُك</em></h2>
+        <div className="hero-label"><span className="hero-label-dot"/> مَسَاحَةٌ لِكُلِّ يَوْم <span className="hero-label-rule"/> MR1 ISLAMIC</div>
+        <h2 id="hero-title">قلبٌ أقرب،<br/><em>ويومٌ أنوَر.</em></h2>
         <p>قرآنك، أذكارك، وصلاتك... كل ما يُضيء يومك، في مكان واحد.</p>
-        <div className="hero-actions"><Link to="/mushaf" className="button button-gold"><BookOpen size={19}/> ابدأ القراءة <ArrowLeft size={17}/></Link><Link to="/adhkar" className="button button-outline-light">تصفّح الأذكار <ChevronLeft size={17}/></Link></div>
+        <div className="hero-actions"><Link to="/mushaf" className="button button-primary"><BookOpen size={19}/> ابدأ القراءة <ArrowLeft size={17}/></Link><Link to="/adhkar" className="button button-secondary">تصفّح الأذكار <ChevronLeft size={17}/></Link></div>
         <div className="hero-verse"><span>﴿ {calmHearts} ﴾</span><small>الرعد · ٢٨</small></div>
       </div>
-      <div className="hero-corner" aria-hidden="true"><span>MR1</span><small>LIGHT FOR YOUR SOUL</small></div>
+      <div className="hero-visual" aria-hidden="true">
+        <div className="hero-art-board"><img src="/images/editorial-hero.webp" alt=""/></div>
+        <span className="hero-art-number">01 <small>/ MR1</small></span>
+        <span className="hero-art-seal">✳<small>نُورٌ<br/>لِكُلِّ يَوْم</small></span>
+        <span className="hero-art-tape"/>
+      </div>
+      <div className="hero-bottomline" aria-hidden="true"><span>قُرْآنٌ · ذِكْرٌ · صَلَاةٌ</span><span>YOUR DAILY SPACE FOR GOOD <b>✳</b> 01 / 10</span></div>
     </section>
 
-    <section className="quick-section">
-      <div className="quick-top"><div><span>مَسَاحَاتُكَ الإِيمَانِيَّة</span><h2>اكتشف ما يُنير يومك <i>✦</i></h2></div><span className="quick-top-note">كل ما تحب، أقرب إليك <span>↙</span></span></div>
+    <section className="quick-section" aria-labelledby="spaces-heading">
+      <div className="quick-top"><div><span>دَلِيلُ مَسَاحَاتِكَ <b> / 01</b></span><h2 id="spaces-heading">كل ما يُنير يومك <i>✳</i></h2></div><span className="quick-top-note">اختر وجهتك، وابدأ من هنا <span>↙</span></span></div>
       <div className="quick-grid">
-        {quickLinks.map(({ title, description, to, art }, index) => <Link key={title} to={to} className={`quick-card quick-card-${art}`}>
-          <span className="quick-art"><img src={`/images/section-${art}.webp`} alt="" loading="lazy"/></span><span className="quick-card-index">{String(index + 1).padStart(2, '0')}</span><span className="quick-copy"><strong>{title}</strong><small>{description}</small></span><span className="quick-arrow"><ArrowUpLeft size={18}/></span>
+        {quickLinks.map(({ title, description, to, art, icon: Icon }, index) => <Link key={title} to={to} className={`quick-card quick-card-${art}`}>
+          <span className="quick-card-index" aria-hidden="true">{String(index + 1).padStart(2, '0')} / MR1</span><span className="quick-arrow" aria-hidden="true"><ArrowUpLeft size={18}/></span>
+          <span className="quick-icon" aria-hidden="true"><Icon size={24} strokeWidth={1.7}/></span><span className="quick-copy"><strong>{title}</strong><small>{description}</small></span>
         </Link>)}
       </div>
     </section>
@@ -82,7 +77,7 @@ export default function Dashboard() {
 
     <div className="dashboard-lower-grid">
       <section className="daily-section">
-        <SectionHeading eyebrow="وَذَكِّرْ" title="أذكار ترافق يومك" subtitle="حصّن قلبك بذكر الله في كل وقت" to="/adhkar"/>
+        <SectionHeading eyebrow="وَذَكِّرْ / 02" title="أذكار ترافق يومك" subtitle="حصّن قلبك بذكر الله في كل وقت" to="/adhkar"/>
         <div className="daily-grid">{dailyCategories.map(({ id, icon: Icon, subtitle, tone }) => {
           const category = adhkar.find((item) => item.id === id);
           if (!category) return null;
@@ -101,12 +96,12 @@ export default function Dashboard() {
     </div>
 
     <section className="reciters-section">
-      <SectionHeading eyebrow="أَنْصِتْ لِقَلْبِكَ" title="تلاوات تلامس الروح" subtitle="اختر قارئك المفضل واستمع إلى آيات الله" to="/listen" action="جميع القرّاء"/>
+      <SectionHeading eyebrow="أَنْصِتْ لِقَلْبِكَ / 03" title="تلاوات تلامس الروح" subtitle="اختر قارئك المفضل واستمع إلى آيات الله" to="/listen" action="جميع القرّاء"/>
       <div className="reciters-row">{featured.map((reciter, index) => <button type="button" className="featured-reciter" key={reciter.id} onClick={() => { playSurah(reciter, 1); navigate('/listen'); }}>
         <span className={`reciter-avatar avatar-${index}`}><Headphones size={21}/></span><span className="reciter-copy"><strong>{reciter.name}</strong><small>سورة الفاتحة · تلاوة مرتلة</small></span><span className="reciter-play"><Play size={14} fill="currentColor"/></span>
       </button>)}</div>
     </section>
 
-    <div className="dashboard-bottom-note"><span>✦</span> وَاذْكُرْ رَبَّكَ إِذَا نَسِيتَ <span>✦</span></div>
+    <div className="dashboard-bottom-note"><span>✳</span> وَاذْكُرْ رَبَّكَ إِذَا نَسِيتَ <span>✳</span></div>
   </div>;
 }
