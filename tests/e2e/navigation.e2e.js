@@ -3,7 +3,7 @@ import { mockApis } from './mocks.js';
 
 test.beforeEach(async ({ page }) => { await mockApis(page); });
 
-test('the editorial dock and its more menu work by keyboard and pointer', async ({ page }) => {
+test('the glass dock and its more menu work by keyboard and pointer', async ({ page }) => {
   await page.goto('/#/');
   await expect(page.locator('.hero-banner')).toBeVisible();
   await expect(page.locator('.sidebar, .mobile-menu, .sidebar-backdrop')).toHaveCount(0);
@@ -12,7 +12,7 @@ test('the editorial dock and its more menu work by keyboard and pointer', async 
   await expect(dock.getByRole('link')).toHaveCount(5);
   await expect(dock.getByRole('link', { name: 'الرئيسية' })).toHaveAttribute('aria-current', 'page');
   await expect(dock.locator('.bottom-link.active')).toHaveCount(1);
-  await expect(dock).toHaveCSS('backdrop-filter', 'none');
+  expect(await dock.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur(');
 
   await more.focus();
   await page.keyboard.press('Enter');

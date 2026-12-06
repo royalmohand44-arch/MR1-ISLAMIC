@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/amiri-quran": "^5.2.5",
+    "@fontsource/cairo": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "adhan": "^4.4.6",

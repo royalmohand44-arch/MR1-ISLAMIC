@@ -4,6 +4,8 @@
 @import '@fontsource/ibm-plex-sans-arabic/700.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/700.css';
+@import '@fontsource/cairo/700.css';
+@import '@fontsource/cairo/800.css';
 
 /* MR1 editorial identity: ink, paper, a measured grid and bright folder tabs.
    Quranic and dhikr text retains its dedicated reading typeface. */
@@ -332,17 +334,62 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mushaf-navigation > a, .mushaf-navigation > button, .mushaf-navigation input { color: #24477d; background: #fffdf7; border-color: #bdccc0; border-radius: 5px; }
 .mushaf-navigation form button { color: #fff; background: #244b9e; border-radius: 5px; }
 
-/* An opaque navigation strip stays legible without blur or WebGL. */
+/* A floating, frosted capsule. The solid base is the fallback for browsers
+   without backdrop-filter; the translucent layer preserves readable contrast. */
 .bottom-nav-wrap { width: min(735px, calc(100vw - 32px)); left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); }
-.bottom-nav { padding: 6px; gap: 3px; background: #102438; border: 1px solid #667c80; border-radius: 9px; box-shadow: 4px 5px 0 rgba(16,36,56,.2); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.bottom-nav:before { display: none; }
-.bottom-link { min-height: 57px; color: #eef4e9; background: transparent; border-radius: 5px; font-size: 11px; }
-.bottom-link:hover { color: #fff; background: #27455a; }.bottom-link.active, .bottom-link.active:hover { color: #102438; background: #b9e8d8; }
-.bottom-more { background: #fffdf7; border: 1px solid #9aaead; border-radius: 7px; box-shadow: 5px 5px 0 rgba(16,36,56,.2); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.bottom-more > span { color: #4c626c; }.bottom-more a { color: #193747; border-radius: 4px; }.bottom-more a:hover { color: #1e4689; background: #e2eee5; }
-.mini-player { background: #fffdf7; border: 1px solid #a9beb5; border-radius: 7px; box-shadow: 4px 5px 0 rgba(16,36,56,.18); }
+.bottom-nav {
+  --dock-gap: 2px;
+  padding: 6px; gap: var(--dock-gap); border: 1px solid rgba(221,245,237,.5); border-radius: 999px;
+  background: #183448; box-shadow: 0 16px 36px rgba(12,33,47,.24), 0 4px 12px rgba(12,33,47,.12), inset 0 1px 0 rgba(255,255,255,.3);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .bottom-nav { background: rgba(17,42,57,.72); -webkit-backdrop-filter: blur(20px) saturate(1.45); backdrop-filter: blur(20px) saturate(1.45); }
+}
+.bottom-nav:before {
+  content: ''; display: block; position: absolute; inset: -50% auto -50% -15%; width: 32%; height: auto; z-index: 0;
+  border-radius: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent);
+  animation: dock-sheen 9s ease-in-out infinite;
+}
+.bottom-nav-indicator {
+  position: absolute; z-index: 1; top: 6px; bottom: 6px; right: 6px;
+  width: calc((100% - 22px) / 6); border-radius: 999px; pointer-events: none;
+  background: linear-gradient(150deg, rgba(234,255,244,.98), rgba(169,231,211,.96));
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.95), 0 4px 15px rgba(1,22,30,.22);
+  transition: transform .58s cubic-bezier(.22,1.15,.36,1), opacity .2s ease;
+}
+.bottom-link { z-index: 2; min-height: 57px; color: #fff; background: transparent; border-radius: 999px; font-size: 11px; text-shadow: 0 1px 2px rgba(0,20,31,.3); transition: color .25s ease, background-color .25s ease; }
+.bottom-link:hover { color: #fff; background: rgba(255,255,255,.12); }
+.bottom-link.active, .bottom-link.active:hover { color: #102c3b; background: transparent; text-shadow: none; }
+.bottom-link:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.bottom-link.active:focus-visible { outline-color: #173f59; }
+.bottom-link svg { transition: transform .3s cubic-bezier(.22,1.15,.36,1); }
+.bottom-link.active svg { transform: translateY(-2px) scale(1.06); animation: dock-icon-pop .55s cubic-bezier(.22,1.15,.36,1); }
+.bottom-more { background: #fffdf7; border: 1px solid #a8bdb5; border-radius: 20px; box-shadow: 0 14px 36px rgba(16,36,56,.2); -webkit-backdrop-filter: none; backdrop-filter: none; transform-origin: left bottom; animation: dock-menu-in .25s ease-out; }
+.bottom-more > span { color: #4c626c; }.bottom-more a { color: #193747; border-radius: 12px; }.bottom-more a:hover { color: #1e4689; background: #e2eee5; }
+.mini-player { background: #fffdf7; border: 1px solid #a9beb5; border-radius: 18px; box-shadow: 0 12px 30px rgba(16,36,56,.16); }
 .mini-info strong { color: #183747; }.mini-info span { color: #4c6069; }.mini-open { color: #244b96; }
-.skip-link { background: #163b79; border-radius: 5px; }
+.skip-link { background: #163b79; border-radius: 10px; }
+@keyframes dock-sheen {
+  0%, 60% { opacity: 0; transform: translateX(-120%) skewX(-20deg); }
+  68% { opacity: .55; }
+  90% { opacity: .15; }
+  100% { opacity: 0; transform: translateX(520%) skewX(-20deg); }
+}
+@keyframes dock-icon-pop {
+  0% { transform: translateY(3px) scale(.8); }
+  65% { transform: translateY(-3px) scale(1.15); }
+  100% { transform: translateY(-2px) scale(1.06); }
+}
+@keyframes dock-menu-in {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .bottom-nav { background: #183448; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bottom-more { background: #fffdf7; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 /* A small contact panel includes the supplied Instagram code and a direct link. */
 .footer { display: block; padding: 0 clamp(22px, 4vw, 58px) 30px; color: #435962; border: 0; }
@@ -402,7 +449,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .page-heading h1 { font-size: 26px; line-height: 1.5; }.page-heading p { font-size: 12px; }.page-eyebrow { font-size: 9px; padding: 6px 8px; }
   .page-heading-visual { width: 94px; height: 94px; border-radius: 3px; }.page-heading-visual:before { width: 77px; height: 77px; }.page-heading-visual:after { width: 60px; height: 60px; }.page-visual-number { font-size: 24px; }.page-visual-icon { width: 43px; height: 43px; }.page-visual-icon svg { width: 23px; height: 23px; }.page-visual-star { font-size: 16px; }
   .quran-intro-card { min-height: 200px; padding: 22px; background: linear-gradient(270deg, #102438 0%, rgba(16,36,56,.96) 58%, rgba(16,36,56,.6) 100%), url('/images/editorial-mosque.webp') left center / cover no-repeat; }
-  .bottom-nav-wrap { width: calc(100vw - 18px); bottom: max(9px, env(safe-area-inset-bottom)); }.bottom-nav { gap: 0; padding: 5px; border-radius: 8px; }.bottom-link { min-height: 55px; gap: 4px; border-radius: 4px; font-size: 9px; }.bottom-link svg { width: 19px; height: 19px; }.bottom-more { width: min(250px, calc(100vw - 22px)); }
+  .bottom-nav-wrap { width: calc(100vw - 18px); bottom: max(9px, env(safe-area-inset-bottom)); }.bottom-nav { gap: var(--dock-gap); padding: 6px; border-radius: 999px; }.bottom-link { min-height: 55px; gap: 4px; border-radius: 999px; font-size: 9px; }.bottom-link svg { width: 19px; height: 19px; }.bottom-more { width: min(250px, calc(100vw - 22px)); }
   .mini-player { bottom: calc(max(9px, env(safe-area-inset-bottom)) + 78px); right: 10px; left: 10px; }.toast { bottom: calc(max(9px, env(safe-area-inset-bottom)) + 79px); }
   .footer { padding-inline: 17px; }.footer > .footer-top { gap: 24px 15px; padding: 26px 0; }.footer-intro p { font-size: 12px; }.footer-social { max-width: none; gap: 12px; }.footer > .footer-bottom { display: grid; gap: 10px; }.footer-legal { text-align: right; }
   .reciter-copy strong { white-space: normal; line-height: 1.4; }.reciter-copy small { white-space: normal; line-height: 1.4; }
@@ -416,9 +463,90 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .quick-card:hover, .button:hover { transform: none; }
+  .bottom-nav:before, .bottom-link.active svg, .bottom-more { animation: none; }
+  .bottom-link.active svg { transform: none; }
 }
 @media (forced-colors: active) {
   .bottom-nav, .bottom-more { color: CanvasText; background: Canvas; border: 1px solid CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .bottom-link { color: CanvasText; }.bottom-link.active { color: HighlightText; background: Highlight; }
+  .bottom-nav:before, .bottom-nav-indicator { display: none; }
+  .bottom-link { color: CanvasText; text-shadow: none; }.bottom-link.active { color: HighlightText; background: Highlight; }
   .dhikr-period-options button[aria-pressed='true'] { border: 2px solid Highlight; text-decoration: underline; }
+}
+
+/* Softer shared corners across reading, dashboard, and utility surfaces. */
+:root { --radius-panel: 24px; --radius-card: 18px; --radius-control: 12px; }
+.surface, .hero-banner, .page-heading, .quran-intro-card, .reader-hero,
+.dhikr-detail-hero, .adhkar-feature, .reading-card, .verse-card, .audio-studio,
+.next-prayer-banner, .qibla-info-card, .library-intro, .mushaf-paper { border-radius: var(--radius-panel); }
+.quick-card, .quick-card:hover, .quick-card:first-child, .daily-card, .featured-reciter,
+.reciter-card, .library-book, .footer-social, .hero-visual, .mushaf-frame { border-radius: var(--radius-card); }
+.quick-card:before { border-radius: 12px 12px 0 0; }
+.hero-art-board, .page-heading-visual { border-radius: 14px; }
+.practice-session-top { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.button, .global-search, .header-favorite, .field-search, .city-search-input,
+.favorite-button, .copy-button, .toast, .segmented-control, .location-settings select, .reader-learning-options select,
+.practice-fields select, .tafsir-select select, .mushaf-surah-select select,
+.audio-selects select, .mushaf-navigation > a, .mushaf-navigation > button,
+.mushaf-navigation input, .mushaf-navigation form button, .dhikr-period-options button,
+.calendar-nav button, .library-filter button, .count-button, .phrase-list button,
+.target-setting button, .reader-toolbar button:not(.favorite-button),
+.mushaf-font-controls button { border-radius: var(--radius-control); }
+.search-results, .city-results, .monthly-table-scroll { border-radius: 16px; }
+.search-results button, .city-results button, .segmented-control button,
+.calendar-day, .prayer-time, .schedule-item, .calendar-day-times div,
+.calendar-occasions li, .practice-live, .tafsir-panel, .ayah-translation,
+.quran-intro-stats, .inline-note, .inline-alert, .prayer-note, .library-notice { border-radius: 12px; }
+.brand-symbol, .card-heading-icon, .daily-icon, .after .daily-icon, .night .daily-icon,
+.category-icon, .category-tone-1, .category-tone-2, .category-tone-3,
+.adhkar-feature-icon, .adhkar-feature.after .adhkar-feature-icon,
+.adhkar-feature.night .adhkar-feature-icon, .settings-heading > span,
+.feature-section-heading > span, .quran-practice-promo > span,
+.library-quran-link > span, .library-book-icon, .favorite-icon, .dhikr-order,
+.dhikr-hero-icon, .next-banner-icon, .qibla-info-icon, .mushaf-control-icon,
+.playing-icon, .reciter-card-play, .reciter-avatar, .avatar-1, .avatar-2, .avatar-3 { border-radius: 13px; }
+.hero-label, .page-eyebrow, .search-result-icon { border-radius: 9px; }
+
+/* A clear Arabic display face and a stronger hierarchy; Quranic reading text
+   keeps Amiri Quran and its existing, independently adjustable size. */
+h1, h2, h3 { font-family: 'Cairo', 'IBM Plex Sans Arabic', sans-serif; font-weight: 800; letter-spacing: normal; }
+.hero-content h2, .reading-content h3, .reader-hero h1 { font-family: 'Cairo', 'IBM Plex Sans Arabic', sans-serif; font-weight: 800; letter-spacing: normal; }
+.welcome-row h1 { font-size: clamp(23px, 2.1vw, 30px); line-height: 1.6; }
+.hero-content h2 { font-size: clamp(52px, 5.6vw, 80px); line-height: 1.3; }
+.quick-top h2, .section-heading h2 { font-size: clamp(29px, 2.8vw, 38px); line-height: 1.45; }
+.page-heading h1 { font-size: clamp(34px, 3.6vw, 48px); line-height: 1.4; overflow-wrap: anywhere; }
+.reader-hero h1 { font-size: 40px; line-height: 1.5; }
+.dhikr-detail-hero h1 { font-size: clamp(26px, 2.6vw, 34px); line-height: 1.45; overflow-wrap: anywhere; }
+.list-caption h2, .feature-section-heading h2, .schedule-heading h2,
+.calendar-card-top h2, .monthly-table-head h2, .practice-reading-heading h2 { font-size: clamp(22px, 2vw, 27px); line-height: 1.5; }
+.settings-heading h2, .card-title-line h3, .calendar-selected h2,
+.calendar-occasions-title h2, .tasbih-settings h2 { font-size: 19px; line-height: 1.5; }
+.quran-intro-text h2, .audio-studio-content h2, .next-banner-copy h2,
+.practice-session-top h2, .library-intro h2, .qibla-info-card h2,
+.reading-content h3 { font-size: clamp(27px, 2.4vw, 34px); line-height: 1.5; }
+.adhkar-feature h2, .empty-state h3 { font-size: 20px; line-height: 1.5; }
+.quick-copy strong, .daily-card strong, .surah-card-name strong, .category-card strong,
+.juz-card strong, .library-book-copy strong { font-family: 'Cairo', 'IBM Plex Sans Arabic', sans-serif; font-weight: 700; line-height: 1.5; }
+.quick-copy strong { font-size: 16px; }
+.surah-card-name strong, .category-card strong, .juz-card strong, .library-book-copy strong { font-size: 15px; }
+.daily-card strong { font-size: 15px; }
+
+@media (max-width: 560px) {
+  .welcome-row h1 { font-size: 20px; }
+  .hero-content h2 { font-size: clamp(42px, 11.3vw, 52px); line-height: 1.35; }
+  .quick-top h2, .section-heading h2 { font-size: 27px; }
+  .page-heading h1 { font-size: 30px; }
+  .reader-hero h1 { font-size: 34px; }
+  .dhikr-detail-hero h1 { font-size: 24px; }
+  .list-caption h2, .feature-section-heading h2, .schedule-heading h2,
+  .calendar-card-top h2, .monthly-table-head h2, .practice-reading-heading h2 { font-size: 21px; }
+  .quran-intro-text h2, .audio-studio-content h2, .next-banner-copy h2,
+  .practice-session-top h2, .library-intro h2, .qibla-info-card h2,
+  .reading-content h3 { font-size: 26px; }
+  .quick-copy strong, .daily-card strong { font-size: 14px; }
+  .library-book-copy strong { font-size: 14px; }
+  .bottom-link { font-size: 9px; }
+}
+@media (max-width: 355px) {
+  .page-heading h1 { font-size: 27px; }
+  .hero-content h2 { font-size: 40px; }
 }

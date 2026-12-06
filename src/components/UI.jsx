@@ -130,10 +130,16 @@ function BottomNav() {
     return () => { document.removeEventListener('pointerdown', handlePointer); window.removeEventListener('keydown', handleKey); };
   }, [open]);
   const isMoreActive = open || toolLinks.some((item) => route.pathname.startsWith(item.to));
+  const isCurrentLink = (to) => to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
+  const activeIndex = isMoreActive ? bottomLinks.length : bottomLinks.findIndex(({ to }) => isCurrentLink(to));
+  // The dock has a 2px grid gap. The indicator is exactly one grid cell wide,
+  // so it can slide between cells without measuring layout or blocking clicks.
+  const indicatorShift = `translateX(calc(${-100 * Math.max(activeIndex, 0)}% - ${2 * Math.max(activeIndex, 0)}px))`;
   return <div className="bottom-nav-wrap" ref={container}>
     <nav className="bottom-nav" aria-label="التنقل السفلي">
+      <span className="bottom-nav-indicator" aria-hidden="true" style={{ transform: indicatorShift, opacity: activeIndex < 0 ? 0 : 1 }}/>
       {bottomLinks.map(({ to, label, icon: Icon }) => {
-        const isCurrent = to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
+        const isCurrent = isCurrentLink(to);
         return <Link key={to} to={to} aria-current={isCurrent ? (route.pathname === to ? 'page' : 'location') : undefined} className={`bottom-link ${isCurrent && !open ? 'active' : ''}`}><Icon size={21} strokeWidth={1.8}/><span>{label}</span></Link>;
       })}
       <button ref={moreButton} type="button" className={`bottom-link bottom-more-toggle ${isMoreActive ? 'active' : ''}`} aria-expanded={open} aria-controls={open ? 'bottom-more-menu' : undefined} onClick={() => setOpen((value) => !value)}><LayoutGrid size={20}/><span>المزيد</span></button>
