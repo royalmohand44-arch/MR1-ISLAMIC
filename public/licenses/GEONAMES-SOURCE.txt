@@ -1,0 +1,32 @@
+إسناد بيانات المدن / City data attribution
+
+بيانات البحث الجغرافي: GeoNames (https://www.geonames.org/)،
+بترخيص Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+The local city search index is derived from the GeoNames cities15000 gazetteer,
+© GeoNames, https://www.geonames.org/ (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/).
+GeoNames provides the data “as is”, without warranty or any representation of
+accuracy, timeliness or completeness. This site is not endorsed by GeoNames.
+
+Original dataset and documentation: https://download.geonames.org/export/dump/
+https://download.geonames.org/export/dump/readme.txt
+Pinned mirror: https://github.com/elliott-diy/Weather2Geo/blob/e2e837bd600e2891da435b44f1f362696a7b501d/cities15000.txt
+Git blob: db1e17ad32421dfc5d31bf4a79a5df84438391bf
+Mirror commit dated 2025-05-22; this is an older snapshot, not live GeoNames.
+Input SHA-256: 23d9fd72bf38fb0e7b5ad19f26db3a4a7a0fb959807a01d2b71dfeb527e91f18
+
+Changes: scripts/build-cities.mjs filters to populated places with a time zone
+and country; retains the GeoNames ID, name, a subset of alternate names,
+country and administrative codes, WGS84 coordinates, IANA time zone and
+population; converts to compact JSON and sorts by population then ID. Search
+normalizes spelling; country names are supplied by the browser's Intl API.
+Some names, columns, and records are omitted, and aliases are not
+language-tagged. The city centers are approximate and may be out of date.
+
+Derived file: public/data/cities.json (30,072 records)
+SHA-256: d51f7348feef0f8b9f6584d868ed8bbf59fdb39a4a4742da4230df4af13e614d
+
+إحداثيات المدن تقريبية وقد تكون قديمة، ولا تشمل القائمة جميع التجمعات. اختر
+الموقع الحالي إذا لم تجد مدينتك، وراجع تقويم الصلاة الرسمي في منطقتك.
