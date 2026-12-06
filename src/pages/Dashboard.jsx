@@ -14,11 +14,14 @@ import WaterCanvas from '../components/WaterCanvas';
 
 const quickLinks = [
   { title: 'القرآن الكريم', description: 'تلاوة وتدبّر', to: '/quran', art: 'quran' },
+  { title: 'مساحة الحفظ', description: 'آيةً آية، وبوتيرتك', to: '/memorize', art: 'memorize' },
   { title: 'الأذكار والأدعية', description: 'حصنك في كل حين', to: '/adhkar', art: 'adhkar' },
   { title: 'مواقيت الصلاة', description: 'صلاتك في وقتها', to: '/prayer', art: 'prayer' },
+  { title: 'التقويم الهجري', description: 'أيامك ومواقيتك', to: '/calendar', art: 'calendar' },
   { title: 'استمع للقرآن', description: 'تلاوات تلامس الروح', to: '/listen', art: 'listen' },
   { title: 'اتجاه القبلة', description: 'وجهتك إلى البيت العتيق', to: '/qibla', art: 'qibla' },
   { title: 'المسبحة الإلكترونية', description: 'ذكرٌ لا ينقطع', to: '/tasbih', art: 'tasbih' },
+  { title: 'مكتبة الحديث', description: 'بوابتك إلى المراجع', to: '/library', art: 'library' },
   { title: 'المفضلة', description: 'محفوظاتك القريبة لقلبك', to: '/favorites', art: 'favorites' },
 ];
 const dailyCategories = [

@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Home, LayoutGrid, Pause, Play, Search, Sparkles,
+  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Pause, Play, Repeat2, Search, Sparkles,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
@@ -19,6 +19,9 @@ const toolLinks = [
   { to: '/qibla', label: 'اتجاه القبلة', icon: Compass },
   { to: '/tasbih', label: 'المسبحة الإلكترونية', icon: CircleDot },
   { to: '/favorites', label: 'المفضلة', icon: Bookmark },
+  { to: '/memorize', label: 'مساحة الحفظ', icon: Repeat2 },
+  { to: '/calendar', label: 'التقويم الهجري', icon: CalendarDays },
+  { to: '/library', label: 'مكتبة الحديث', icon: LibraryBig },
 ];
 
 const routeLabel = (path) => [...mainLinks, ...toolLinks]
@@ -168,22 +171,23 @@ function BottomNav() {
 function MiniPlayer() {
   const { track, chapters, audioPlaying, toggleAudio, audioTime, audioDuration, seekAudio, audioError } = useApp();
   const page = useLocation();
-  if (!track || page.pathname === '/listen') return null;
+  if (!track || page.pathname === '/listen' || (page.pathname === '/memorize' && track.kind === 'ayah')) return null;
   const surah = chapters.find((item) => item.id === track.surah);
+  const destination = track.kind === 'ayah' ? '/memorize' : '/listen';
   return <div className="mini-player" aria-label="مشغل التلاوة">
     <button className="mini-play" onClick={toggleAudio} aria-label={audioPlaying ? 'إيقاف مؤقت' : 'تشغيل'}>{audioPlaying ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button>
-    <Link to="/listen" className="mini-info"><strong>سورة {surah?.name}</strong><span>{audioError || track.reciter}</span></Link>
+    <Link to={destination} className="mini-info"><strong>سورة {surah?.name}{track.kind === 'ayah' ? ` · الآية ${toArabic(track.ayah)}` : ''}</strong><span>{audioError || track.reciter}</span></Link>
     <span className="mini-time" dir="ltr">{formatAudioTime(audioTime)}</span>
     <input className="audio-range mini-range" aria-label="موضع التلاوة" type="range" min="0" max={Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : 0} value={Math.min(audioTime, Number.isFinite(audioDuration) ? audioDuration : 0)} onChange={(event) => seekAudio(event.target.value)} dir="ltr"/>
     <span className="mini-time" dir="ltr">{formatAudioTime(audioDuration)}</span>
-    <Link className="mini-open" to="/listen" aria-label="فتح مشغل التلاوة"><ArrowUpLeft size={17}/></Link>
+    <Link className="mini-open" to={destination} aria-label="فتح مشغل التلاوة"><ArrowUpLeft size={17}/></Link>
   </div>;
 }
 
 export function Layout() {
   const route = useLocation();
   const { track } = useApp();
-  const showMiniPlayer = track && route.pathname !== '/listen';
+  const showMiniPlayer = track && route.pathname !== '/listen' && !(route.pathname === '/memorize' && track.kind === 'ayah');
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.title = route.pathname === '/' ? 'MR1 Islamic | مساحتك الإيمانية' : `${routeLabel(route.pathname)} | MR1 Islamic`;
@@ -211,6 +215,7 @@ export function SectionHeading({ eyebrow, title, subtitle, to, action = 'عرض 
 const sectionArtwork = {
   quran: 'section-quran', mushaf: 'section-quran', adhkar: 'section-adhkar', listen: 'section-listen',
   prayer: 'section-prayer', qibla: 'section-qibla', tasbih: 'section-tasbih', favorites: 'section-favorites',
+  memorize: 'section-memorize', calendar: 'section-calendar', library: 'section-library',
 };
 
 export function PageHeading({ eyebrow, title, description, icon: Icon, children }) {

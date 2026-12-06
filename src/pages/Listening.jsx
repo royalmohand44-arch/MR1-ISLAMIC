@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BookOpen, Check, Headphones, Music2, Pause, Play, Search, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
 import { useApp } from '../store';
 import { featuredReciterIds } from '../data';
@@ -42,10 +43,11 @@ export default function Listening() {
       </div>
     </div>
     <div className="audio-player surface">
-      <div className="playing-info"><span className="playing-icon"><Music2 size={19}/></span><div><small>{track ? (audioPlaying ? 'تستمع الآن' : 'التلاوة المختارة') : 'جاهز للاستماع'}</small><strong>{track ? `سورة ${trackChapter?.name || ''}` : `سورة ${currentChapter?.name || ''}`}</strong><span>{track?.reciter || reciter?.name}</span></div></div>
+      <div className="playing-info"><span className="playing-icon"><Music2 size={19}/></span><div><small>{track ? (audioPlaying ? 'تستمع الآن' : 'التلاوة المختارة') : 'جاهز للاستماع'}</small><strong>{track ? `سورة ${trackChapter?.name || ''}${track.kind === 'ayah' ? ` · الآية ${toArabic(track.ayah)}` : ''}` : `سورة ${currentChapter?.name || ''}`}</strong><span>{track?.reciter || reciter?.name}</span></div></div>
       <div className="audio-player-center"><div className="player-controls"><button onClick={() => step(-1)} disabled={selectedIndex <= 0} aria-label="السورة السابقة"><SkipForward size={19}/></button><button className="main-play" onClick={doPlay} disabled={!available.length} aria-label={currentIsTrack && audioPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}>{currentIsTrack && audioPlaying ? <Pause size={20} fill="currentColor"/> : <Play size={20} fill="currentColor"/>}</button><button onClick={() => step(1)} disabled={selectedIndex < 0 || selectedIndex >= available.length - 1} aria-label="السورة التالية"><SkipBack size={19}/></button></div><div className="audio-progress" dir="ltr"><span>{formatAudioTime(audioTime)}</span><input className="audio-range" type="range" min="0" max={Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : 0} value={Math.min(audioTime, Number.isFinite(audioDuration) ? audioDuration : 0)} onChange={(event) => seekAudio(event.target.value)} aria-label="موضع التلاوة"/><span>{formatAudioTime(audioDuration)}</span></div></div>
       <div className="audio-player-side"><Volume2 size={18}/><span>القرآن الكريم</span></div>
     </div>
+    {track?.kind === 'ayah' && <div className="inline-note">تعمل الآن جلسة تكرار آية بآية. <Link className="inline-link" to="/memorize">العودة إلى مساحة الحفظ</Link> · تشغيل سورة هنا ينهي الجلسة.</div>}
     {audioError && <div className="inline-alert" role="status">{audioError}</div>}
     {reciterStatus === 'fallback' && <div className="inline-note">تعذّر تحميل القائمة الكاملة الآن؛ تظهر قائمة مختصرة. تشغيل التلاوات يحتاج إلى اتصال بالإنترنت.</div>}
     {reciterStatus === 'loading' && <div className="inline-note">جارٍ تحديث قائمة القرّاء...</div>}

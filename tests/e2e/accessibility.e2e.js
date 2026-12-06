@@ -7,6 +7,7 @@ const routes = [
   ['/mushaf/1', '.mushaf-paper'], ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'],
   ['/listen', '.audio-studio'], ['/prayer', '.schedule-grid'], ['/qibla', '.qibla-layout'],
   ['/tasbih', '.tasbih-layout'], ['/favorites', '.favorites-empty'],
+  ['/memorize', '.practice-settings'], ['/calendar', '.calendar-card'], ['/library', '.library-grid'],
 ];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

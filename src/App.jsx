@@ -14,6 +14,9 @@ const PrayerPage = lazy(() => import('./pages/Prayer').then((module) => ({ defau
 const QiblaPage = lazy(() => import('./pages/Prayer').then((module) => ({ default: module.QiblaPage })));
 const Tasbih = lazy(() => import('./pages/Tasbih'));
 const Favorites = lazy(() => import('./pages/Favorites'));
+const Memorize = lazy(() => import('./pages/Memorize'));
+const CalendarPage = lazy(() => import('./pages/Calendar'));
+const Library = lazy(() => import('./pages/Library'));
 
 export default function App() {
   return <HashRouter><AppProvider><Routes><Route element={<Layout/>}>
@@ -23,6 +26,8 @@ export default function App() {
     <Route path="adhkar" element={<AdhkarHome/>}/><Route path="adhkar/:id" element={<AdhkarCategory/>}/>
     <Route path="listen" element={<Listening/>}/><Route path="prayer" element={<PrayerPage/>}/>
     <Route path="qibla" element={<QiblaPage/>}/><Route path="tasbih" element={<Tasbih/>}/>
-    <Route path="favorites" element={<Favorites/>}/><Route path="*" element={<Dashboard/>}/>
+    <Route path="favorites" element={<Favorites/>}/>
+    <Route path="memorize" element={<Memorize/>}/><Route path="calendar" element={<CalendarPage/>}/><Route path="library" element={<Library/>}/>
+    <Route path="*" element={<Dashboard/>}/>
   </Route></Routes></AppProvider></HashRouter>;
 }

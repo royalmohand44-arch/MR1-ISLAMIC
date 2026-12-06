@@ -5,6 +5,7 @@ import { useApp } from '../store';
 import { CITIES, formatCountdown, formatGregorian, formatHijri, formatTime, METHODS, PRAYERS, qiblaBearing, toArabic } from '../lib';
 import { PageHeading } from '../components/UI';
 import { LiveCountdown, PrayerIcon } from '../components/PrayerWidgets';
+import CitySearch from '../components/CitySearch';
 
 export function PrayerPage() {
   const { now, hijriDate, location, setLocation, locate, locationBusy, methodId, setMethodId, timings, nextPrayer, prayerSource, currentMethod } = useApp();
@@ -14,7 +15,7 @@ export function PrayerPage() {
     </PageHeading>
     <div className="prayer-page-grid">
       <section className="next-prayer-banner"><div className="next-banner-icon"><Moon size={27}/></div><div className="next-banner-copy"><span><i/> الصَّلَاةُ الْقَادِمَة</span><h2>{nextPrayer ? `صلاة ${nextPrayer.label}` : 'مواقيت الصلاة'}</h2><p><MapPin size={15}/> {location.label}{nextPrayer?.tomorrow && ' · غدًا'}</p></div><div className="next-countdown"><small>الوقت المتبقي</small><strong dir="ltr">{nextPrayer ? <LiveCountdown remaining={nextPrayer.remaining} capturedAt={now.getTime()}/> : '—'}</strong><span>ساعة <i/> دقيقة <i/> ثانية</span></div><div className="next-banner-pattern" aria-hidden="true">✧</div></section>
-      <section className="location-settings surface"><div className="settings-heading"><span><MapPin size={19}/></span><div><h2>الموقع وطريقة الحساب</h2><p>اضبط المواقيت حسب مكانك</p></div></div><label>المدينة<select value={location.id} onChange={(event) => { const city = CITIES.find((item) => item.id === event.target.value); if (city) setLocation(city); }}>{location.id === 'current' && <option value="current">موقعك الحالي</option>}{CITIES.map((city) => <option key={city.id} value={city.id}>{city.label}</option>)}</select></label><label>طريقة حساب الصلاة<select value={methodId} onChange={(event) => setMethodId(Number(event.target.value))}>{METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label><button className="text-button" onClick={locate} disabled={locationBusy} aria-busy={locationBusy}><LocateFixed size={16}/> {locationBusy ? 'جارٍ تحديد الموقع...' : 'استخدام موقعي الحالي'}</button><small>عند تحديد موقعك تُرسل الإحداثيات لخدمة مواقيت الصلاة.</small></section>
+      <section className="location-settings surface"><div className="settings-heading"><span><MapPin size={19}/></span><div><h2>الموقع وطريقة الحساب</h2><p>اضبط المواقيت حسب مكانك</p></div></div><label>المدينة<select value={location.id} onChange={(event) => { const city = CITIES.find((item) => item.id === event.target.value); if (city) setLocation(city); }}>{location.id === 'current' && <option value="current">موقعك الحالي</option>}{location.source === 'geonames' && <option value={location.id}>{location.label}</option>}{CITIES.map((city) => <option key={city.id} value={city.id}>{city.label}</option>)}</select></label><label>طريقة حساب الصلاة<select value={methodId} onChange={(event) => setMethodId(Number(event.target.value))}>{METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label><button className="text-button" onClick={locate} disabled={locationBusy} aria-busy={locationBusy}><LocateFixed size={16}/> {locationBusy ? 'جارٍ تحديد الموقع...' : 'استخدام موقعي الحالي'}</button><small>عند تحديد موقعك تُرسل الإحداثيات لخدمة مواقيت الصلاة.</small><CitySearch/></section>
     </div>
     <section className="schedule-section surface">
       <div className="schedule-heading"><div><span>مَوَاعِيدُ الْيَوْم</span><h2>صلاتك، في وقتها</h2><p><CalendarDays size={15}/> {formatGregorian(now, location.timeZone)} <i/> {hijriDate}</p></div><span className="schedule-source"><i/>{prayerSource === 'live' ? 'مواقيت محدّثة' : prayerSource === 'loading' ? 'جارٍ تحديث المواقيت' : 'حساب تقريبي'}</span></div>
@@ -22,7 +23,8 @@ export function PrayerPage() {
       <div className="schedule-foot"><span><Sunrise size={17}/> الشروق <b dir="ltr">{formatTime(timings?.Sunrise)}</b></span><span>طريقة الحساب: {currentMethod.label}</span></div>
     </section>
     <div className="prayer-note"><Sparkles size={18}/><p>المواقيت تقديرية وقد تختلف دقائق عن المساجد المحلية. يُفضّل الرجوع إلى تقويم بلدك، والتاريخ الهجري المعروض تقريبي وقد يختلف بحسب الرؤية.</p></div>
-    <Link to="/qibla" className="qibla-promo surface"><span><Compass size={22}/></span><div><strong>هل تريد معرفة اتجاه القبلة؟</strong><small>اعرف اتجاه القبلة من موقعك بخطوة واحدة</small></div><span className="qibla-promo-link">اكتشف الآن ←</span></Link>
+    <div className="prayer-promo-grid"><Link to="/calendar" className="qibla-promo surface"><span><CalendarDays size={22}/></span><div><strong>خطّط لشهرك</strong><small>التقويم الهجري ومواقيت الشهر كاملة</small></div><span className="qibla-promo-link">افتح التقويم ←</span></Link>
+    <Link to="/qibla" className="qibla-promo surface"><span><Compass size={22}/></span><div><strong>هل تريد معرفة اتجاه القبلة؟</strong><small>اعرف اتجاه القبلة من موقعك بخطوة واحدة</small></div><span className="qibla-promo-link">اكتشف الآن ←</span></Link></div>
   </div>;
 }
 

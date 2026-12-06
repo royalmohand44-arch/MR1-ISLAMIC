@@ -14,7 +14,7 @@ test('offline prayer/reciter/tafsir fallbacks keep the local Quran usable', asyn
   await page.getByRole('button', { name: 'تفسير الآية ١' }).click();
   await expect(page.getByText('تعذّر تحميل التفسير.', { exact: false })).toBeVisible();
   await page.route('https://api.alquran.cloud/v1/ayah/**', (route) => route.fulfill({ json: {
-    code: 200, data: { text: 'تفسير بعد إعادة المحاولة', numberInSurah: 1, surah: { number: 1 } },
+    code: 200, data: { text: 'تفسير بعد إعادة المحاولة', numberInSurah: 1, surah: { number: 1 }, edition: { identifier: 'ar.muyassar' } },
   } }));
   await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.getByText('تفسير بعد إعادة المحاولة')).toBeVisible();
@@ -155,6 +155,7 @@ test('all main routes fit widths from 320 to 1440 without uncaught errors', asyn
     ['/mushaf/1', '.mushaf-paper'], ['/mushaf/604', '.mushaf-paper'],
     ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'], ['/prayer', '.schedule-grid'],
     ['/qibla', '.qibla-layout'], ['/tasbih', '.tasbih-layout'], ['/listen', '.audio-studio'], ['/favorites', '.favorites-empty'],
+    ['/memorize', '.practice-settings'], ['/calendar', '.calendar-card'], ['/library', '.library-grid'],
   ];
   for (const width of [320, 375, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });

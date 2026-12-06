@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { adhkar, chapters, fallbackReciters, juzs } from './data';
 import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer, formatHijri, getMoshaf, localDayKey, METHODS, toArabic } from './lib';
+import { validStoredCity } from './cities';
+import { createPracticeSession, nextPracticeStep, practiceAudioUrl } from './practice';
 
 const AppContext = createContext(null);
 
@@ -21,10 +23,15 @@ function useStoredState(key, initial) {
 
 export function AppProvider({ children }) {
   const [now, setNow] = useState(() => new Date());
-  // Save only a city identifier, never precise geolocation coordinates.
+  // Save a built-in city ID or a public GeoNames city center, never device GPS.
   const [location, setLocationState] = useState(() => {
-    try { return CITIES.find((city) => city.id === localStorage.getItem('mr1-prayer-city')) || CITIES[0]; }
-    catch { return CITIES[0]; }
+    try {
+      const id = localStorage.getItem('mr1-prayer-city');
+      const predefined = CITIES.find((city) => city.id === id);
+      if (predefined) return predefined;
+      const city = JSON.parse(localStorage.getItem('mr1-prayer-city-data') || 'null');
+      return validStoredCity(city, id) ? city : CITIES[0];
+    } catch { return CITIES[0]; }
   });
   const [locationBusy, setLocationBusy] = useState(false);
   const locationRequest = useRef(0);
@@ -54,14 +61,20 @@ export function AppProvider({ children }) {
   const [audioTime, setAudioTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
   const [audioError, setAudioError] = useState('');
+  const [practice, setPractice] = useState(null);
+  const practiceRef = useRef(null);
   const audioRef = useRef(null);
   const audioRequest = useRef(0);
   const lastAudioSecond = useRef(-1);
 
   useEffect(() => {
     if (location.id === 'current') return;
-    try { localStorage.setItem('mr1-prayer-city', location.id); } catch { /* storage can be unavailable */ }
-  }, [location.id]);
+    try {
+      localStorage.setItem('mr1-prayer-city', location.id);
+      if (validStoredCity(location, location.id)) localStorage.setItem('mr1-prayer-city-data', JSON.stringify(location));
+      else localStorage.removeItem('mr1-prayer-city-data');
+    } catch { /* storage can be unavailable */ }
+  }, [location]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(new Date()), 30000);
@@ -86,12 +99,20 @@ export function AppProvider({ children }) {
     setApiPrayer({ status: 'loading', key: prayerRequestKey });
     const getDay = async (date) => {
       const params = new URLSearchParams({ latitude: String(location.latitude), longitude: String(location.longitude), method: String(methodId) });
+      // Known city zones are explicit. For GPS, let the service infer the zone
+      // before updating the session, since the browser may be set elsewhere.
+      if (location.id !== 'current') params.set('timezonestring', location.timeZone);
       const response = await fetch(`https://api.aladhan.com/v1/timings/${date}?${params}`, { signal: controller.signal });
       if (!response.ok) throw new Error('Prayer times unavailable');
       const body = await response.json();
       const timings = body.data?.timings;
       const required = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-      if (body.code !== 200 || required.some((name) => !cleanTime(timings?.[name]))) throw new Error('Invalid prayer times');
+      const meta = body.data?.meta;
+      const returnedDate = body.data?.date?.gregorian?.date;
+      if (body.code !== 200 || required.some((name) => !cleanTime(timings?.[name]))
+        || (returnedDate && returnedDate !== date)
+        || (meta?.method?.id != null && Number(meta.method.id) !== Number(methodId))
+        || (location.id !== 'current' && meta?.timezone && meta.timezone !== location.timeZone)) throw new Error('Invalid prayer times');
       return body.data;
     };
     Promise.all([getDay(dayKey), getDay(tomorrowKey)])
@@ -226,36 +247,86 @@ export function AppProvider({ children }) {
     notify('تمت إعادة عدّ أذكار هذه المجموعة');
   }, [progressDay, notify, setDhikrProgress]);
 
-  const playSurah = useCallback((reciter, surah) => {
-    const moshaf = getMoshaf(reciter);
-    const src = audioUrl(moshaf, surah);
-    if (!src || !audioRef.current) { setAudioError('هذه السورة غير متاحة في المصحف المختار.'); return; }
-    setSelectedReciterId(reciter.id);
-    setSelectedSurah(Number(surah));
-    setTrack({ reciter: reciter.name, reciterId: reciter.id, surah: Number(surah), src });
+  const updatePractice = useCallback((session) => {
+    practiceRef.current = session;
+    setPractice(session);
+  }, []);
+  const failAudio = useCallback(() => {
+    setAudioPlaying(false);
+    setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
+    if (practiceRef.current?.status === 'active') updatePractice({ ...practiceRef.current, status: 'error' });
+  }, [updatePractice]);
+  const playTrack = useCallback((nextTrack) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setTrack(nextTrack);
     setAudioError('');
     setAudioTime(0);
     setAudioDuration(0);
     lastAudioSecond.current = -1;
     const request = ++audioRequest.current;
-    audioRef.current.src = src;
-    audioRef.current.play().catch(() => {
+    if (audio.getAttribute('src') !== nextTrack.src || audio.error) audio.src = nextTrack.src;
+    else {
+      // Repeating the same ayah reuses the loaded clip rather than fetching it again.
+      try { audio.currentTime = 0; } catch { audio.src = nextTrack.src; }
+    }
+    audio.play().catch(() => {
       // A new track or pause can abort an older play() promise; only the most
       // recent action is allowed to report an error for the current track.
-      if (request !== audioRequest.current) return;
-      setAudioPlaying(false);
-      setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
+      if (request === audioRequest.current) failAudio();
     });
-  }, []);
+  }, [failAudio]);
+  const playSurah = useCallback((reciter, surah) => {
+    const moshaf = getMoshaf(reciter);
+    const src = audioUrl(moshaf, surah);
+    if (!src || !audioRef.current) { setAudioError('هذه السورة غير متاحة في المصحف المختار.'); return; }
+    updatePractice(null);
+    setSelectedReciterId(reciter.id);
+    setSelectedSurah(Number(surah));
+    playTrack({ kind: 'surah', reciter: reciter.name, reciterId: reciter.id, surah: Number(surah), src });
+  }, [playTrack, updatePractice]);
+  const practiceTrack = (session) => ({ kind: 'ayah', reciter: session.reciter, reciterId: session.reciterId,
+    surah: session.surah, ayah: session.ayah, src: practiceAudioUrl(session.reciterId, session.surah, session.ayah) });
+  const startPractice = useCallback((settings) => {
+    const session = createPracticeSession(settings);
+    if (!session || !audioRef.current) return false;
+    updatePractice(session);
+    playTrack(practiceTrack(session));
+    return true;
+  }, [playTrack, updatePractice]);
+  const stopPractice = useCallback(() => {
+    if (!practiceRef.current) return;
+    ++audioRequest.current;
+    updatePractice(null);
+    const audio = audioRef.current;
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+    setTrack(null); setAudioPlaying(false); setAudioTime(0); setAudioDuration(0); setAudioError('');
+  }, [updatePractice]);
+  const finishAudio = useCallback(() => {
+    const current = practiceRef.current;
+    if (!current || current.status !== 'active') { setAudioPlaying(false); return; }
+    const next = nextPracticeStep(current);
+    if (!next) { setAudioPlaying(false); return; }
+    updatePractice(next);
+    if (next.status === 'completed') {
+      ++audioRequest.current;
+      setAudioPlaying(false); setTrack(null); setAudioTime(0); setAudioDuration(0);
+      audioRef.current?.removeAttribute('src');
+      return;
+    }
+    playTrack(practiceTrack(next));
+  }, [playTrack, updatePractice]);
   const toggleAudio = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !track) return;
     const request = ++audioRequest.current;
-    if (audio.paused) audio.play().catch(() => {
-      if (request === audioRequest.current) setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
-    });
-    else audio.pause();
-  }, [track]);
+    if (audio.paused) {
+      const retrying = practiceRef.current?.status === 'error';
+      if (retrying) updatePractice({ ...practiceRef.current, status: 'active' });
+      if (retrying || audio.error) audio.load();
+      audio.play().catch(() => { if (request === audioRequest.current) failAudio(); });
+    } else audio.pause();
+  }, [track, failAudio, updatePractice]);
   const seekAudio = useCallback((seconds) => {
     if (audioRef.current && Number.isFinite(audioRef.current.duration)) audioRef.current.currentTime = Number(seconds);
   }, []);
@@ -277,6 +348,7 @@ export function AppProvider({ children }) {
     chapters, juzs, adhkar, quran, quranError, ensureQuran, getSurah,
     reciters, reciterStatus, selectedReciterId, setSelectedReciterId, selectedSurah, setSelectedSurah,
     track, audioPlaying, audioTime, audioDuration, audioError, playSurah, toggleAudio, seekAudio,
+    practice, startPractice, stopPractice,
     notify, copyText,
   };
 
@@ -287,14 +359,14 @@ export function AppProvider({ children }) {
       preload="none"
       onPlay={() => { setAudioPlaying(true); setAudioError(''); }}
       onPause={() => setAudioPlaying(false)}
-      onEnded={() => setAudioPlaying(false)}
+      onEnded={finishAudio}
       onTimeUpdate={(event) => {
         const time = event.currentTarget.currentTime;
         const second = Math.floor(time);
         if (second !== lastAudioSecond.current) { lastAudioSecond.current = second; setAudioTime(time); }
       }}
       onDurationChange={(event) => setAudioDuration(event.currentTarget.duration || 0)}
-      onError={() => { if (audioRef.current?.src) { setAudioPlaying(false); setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.'); } }}
+      onError={() => { if (audioRef.current?.getAttribute('src')) failAudio(); }}
     />
     <span className="sr-only" role="status">{locationBusy ? 'جارٍ تحديد الموقع...' : ''}</span>
     {toast && <div className="toast" role="status">{toast}</div>}

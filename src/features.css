@@ -1,0 +1,110 @@
+/* New study, calendar and reference areas: the same sapphire glass language,
+   with solid reading surfaces and motion kept away from religious text. */
+.detail-kicker { display: inline-flex; align-items: center; gap: 6px; color: #3d5fc7; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1.7; }
+.feature-section-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.feature-section-heading > span, .quran-practice-promo > span, .library-quran-link > span { display: grid; place-items: center; flex: 0 0 46px; height: 46px; border-radius: 15px; background: #edf3ff; color: #3f60d1; }
+.feature-section-heading h2 { margin: 0 0 5px; color: #1b2a55; font-size: 17px; }
+.feature-section-heading p { margin: 0; color: #52627f; font-size: 12px; }
+.inline-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+
+/* Reading, translations, and the memorization entry point. */
+.quran-practice-promo, .library-quran-link { display: flex; align-items: center; gap: 13px; padding: 14px 16px; margin-top: 14px; color: #2f50bd; }
+.quran-practice-promo > div, .library-quran-link > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.quran-practice-promo strong, .library-quran-link strong { color: #21315d; font-size: 14px; }
+.quran-practice-promo small, .library-quran-link small { color: #536581; font-size: 12px; line-height: 1.7; }
+.quran-practice-promo:hover, .library-quran-link:hover { border-color: #a7baf0; background: #f8faff; }
+.reader-learning-options { display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 17px; margin-top: 12px; }
+.reader-learning-options label, .practice-fields label, .tafsir-select { display: grid; gap: 7px; color: #4c5d7b; font-size: 12px; font-weight: 700; }
+.reader-learning-options label { flex: 1 1 220px; max-width: 420px; }
+.reader-learning-options select, .practice-fields select, .tafsir-select select { width: 100%; min-width: 0; height: 45px; padding: 0 11px; color: #273a69; background: #f7f9ff; border: 1px solid #d4e0f6; border-radius: 11px; font-size: 12px; }
+.reader-learning-options > a { min-height: 45px; display: inline-flex; align-items: center; gap: 7px; color: #3154bf; font-size: 12px; font-weight: 700; }
+.ayah-actions > a { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; color: #647595; }
+.ayah-actions > a:hover { background: #eef3ff; color: #3153bf; }
+.ayah-translation { margin: 14px 4px 0; padding: 14px 16px; border-radius: 12px; background: #f7f9ff; color: #344466; line-height: 1.9; font-size: 14px; }
+.translation-status { padding: 10px 14px 0; color: #506383; font-size: 12px; line-height: 1.7; }
+.translation-status a, .translation-status button, .tafsir-source a { color: #2c4dae; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.translation-status button { border: 0; background: none; padding: 5px; }
+.tafsir-panel .tafsir-heading { display: flex; flex-wrap: wrap; gap: 7px; }
+.tafsir-select { margin-top: 13px; max-width: 270px; }
+.tafsir-panel .tafsir-body { display: block; color: #405170; }
+.tafsir-panel .tafsir-body p { white-space: pre-wrap; overflow-wrap: anywhere; color: #405170; }
+.tafsir-source { display: block; color: #536581; font-size: 11px; margin-top: 13px; }
+
+/* Memorization */
+.practice-layout { display: grid; grid-template-columns: minmax(0,1.06fr) minmax(0,.94fr); gap: 17px; align-items: stretch; }
+.practice-settings { padding: 25px; }
+.practice-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px 14px; }
+.practice-field-wide { grid-column: 1 / -1; }
+.practice-start { width: 100%; margin-top: 22px; }
+.practice-source, .practice-reading-note { color: #52627d; font-size: 11px; line-height: 1.9; margin: 15px 0 0; }
+.practice-source a { color: #2e4fb5; text-decoration: underline; text-underline-offset: 3px; }
+.practice-session { overflow: hidden; padding: 0 24px 22px; }
+.practice-session-top { margin: 0 -24px 20px; min-height: 210px; padding: 24px; color: #fff; background: linear-gradient(270deg, rgba(14,33,100,.98), rgba(30,57,155,.84) 62%, rgba(21,45,126,.45)), url('/images/section-memorize.webp') left center / cover; }
+.practice-session-top .detail-kicker { color: #c3f4ff; }
+.practice-session-top h2 { margin: 13px 0 7px; color: #fff; font-size: 25px; }
+.practice-session-top p { color: #e7efff; max-width: 315px; font-size: 13px; line-height: 1.9; margin: 0; }
+.practice-orbit { width: 48px; height: 48px; display: grid; place-items: center; margin-top: 15px; border-radius: 16px; color: #d6faff; background: rgba(211,245,255,.14); border: 1px solid rgba(225,245,255,.25); }
+.practice-live { min-height: 96px; display: grid; align-content: center; gap: 8px; padding: 16px; border-radius: 16px; background: #f1f5ff; border: 1px solid #dce8ff; }
+.practice-live strong { color: #22356d; font-size: 14px; }.practice-live span { color: #3b507a; font-size: 12px; line-height: 1.7; }.practice-live small { color: #536684; font-size: 11px; line-height: 1.7; }
+.practice-session-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }.practice-session-actions .button { flex: 1 1 auto; }
+.practice-changed, .practice-error { display: flex; align-items: start; gap: 7px; color: #455a7f; font-size: 11px; line-height: 1.8; margin: 13px 0 0; }
+.practice-error { color: #982f3a; }
+.practice-reading { margin-top: 38px; }
+.practice-reading-heading { display: flex; align-items: end; justify-content: space-between; gap: 15px; margin-bottom: 18px; }
+.practice-reading-heading h2 { margin: 5px 0; color: #1b2c58; font-size: 23px; }.practice-reading-heading h2 small { color: #536583; font-size: 13px; font-weight: 500; }.practice-reading-heading p { color: #536583; font-size: 12px; line-height: 1.8; margin: 0; }
+.practice-verses { display: grid; gap: 10px; }.practice-verse { padding: 17px 21px 20px; border-inline-start: 4px solid transparent; }
+.practice-verse.current { background: #f1f6ff; border-color: #88aaff; border-inline-start-color: #3157d4; box-shadow: 0 8px 26px rgba(45,87,200,.11); }
+.practice-verse > div { display: flex; justify-content: space-between; gap: 12px; color: #405cb0; font-size: 11px; font-weight: 700; }.practice-verse > div a { color: #3555b8; }
+.practice-verse .quran-text { color: #18233f; font-size: 27px; line-height: 2.2; margin: 10px 0 0; }.practice-hidden { color: #526481; margin: 20px 0 4px; font-size: 12px; }
+
+/* Location lookup: index loaded on demand; no typed terms leave the device. */
+.city-search { grid-column: 1 / -1; border-top: 1px solid #e1e9f8; margin-top: 16px; padding-top: 3px; min-width: 0; }
+.location-settings .city-search > label { display: block; color: #425577; margin: 13px 0 8px; font-size: 12px; }
+.city-search-input { height: 45px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #536eae; border: 1px solid #d5e1f6; border-radius: 11px; background: #f9fbff; }
+.city-search-input input { width: 100%; min-width: 0; background: transparent; border: 0; outline: none; color: #23355d; font-size: 12px; }
+.city-search-input:focus-within { outline: 3px solid #5578ff; outline-offset: 2px; }
+.city-search > small { display: block; margin-top: 8px; color: #536581; font-size: 10px; line-height: 1.8; }
+.city-search-status { color: #536581; font-size: 11px; line-height: 1.8; }.city-search-status:not(:empty) { margin-top: 8px; }.city-search-status button { min-height: 40px; padding: 0 6px; color: #2e50b5; background: transparent; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.city-results { list-style: none; display: grid; gap: 4px; padding: 5px; margin: 9px 0; max-height: 270px; overflow-y: auto; border: 1px solid #dce6f8; border-radius: 13px; background: #fff; }
+.city-results button { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 9px; padding: 8px; text-align: start; color: #3957b8; border-radius: 9px; background: transparent; }
+.city-results button:hover, .city-results button:focus-visible { background: #eff4ff; }.city-results button span { min-width: 0; display: grid; gap: 4px; }.city-results strong { color: #20345f; font-size: 12px; }.city-results small { color: #536581; font-size: 10px; }
+.city-credit a { color: #3153b9; text-decoration: underline; text-underline-offset: 2px; }
+.prayer-promo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+
+/* Calendar and monthly schedule */
+.calendar-layout { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(290px,.75fr); gap: 17px; align-items: start; }
+.calendar-card { padding: 24px; }.calendar-card-top { display: flex; align-items: start; justify-content: space-between; gap: 15px; margin-bottom: 22px; }
+.calendar-card-top h2, .monthly-table-head h2 { margin: 6px 0; color: #1b2b55; font-size: 22px; }.calendar-card-top p { display: flex; align-items: center; gap: 5px; margin: 0; color: #536581; font-size: 12px; }
+.calendar-nav { display: flex; align-items: center; gap: 5px; }.calendar-nav button { min-width: 42px; height: 42px; display: grid; place-items: center; padding: 0 9px; color: #3557c4; background: #eff4ff; border: 1px solid #dfe8fb; border-radius: 11px; font-weight: 700; }.calendar-nav .calendar-today { font-size: 11px; }
+.calendar-week, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }.calendar-week { margin-bottom: 8px; }.calendar-week span { text-align: center; color: #526482; font-size: 11px; font-weight: 700; }
+.calendar-day { min-width: 0; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; position: relative; color: #26395f; border: 1px solid #e8eef9; border-radius: 13px; background: #f9fbff; }.calendar-day strong { font-size: 15px; }.calendar-day small { color: #596b89; font-size: 10px; }.calendar-day.is-today { border-color: #9db4f5; }.calendar-day.selected { color: #fff; background: #3458d3; border-color: #3458d3; box-shadow: 0 7px 16px rgba(49,82,194,.2); }.calendar-day.selected small { color: #e4efff; }.calendar-day i { position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: #3b64d4; }.calendar-day.selected i { background: #b8f4ff; }
+.calendar-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; color: #526481; font-size: 10px; }.calendar-legend span { display: flex; align-items: center; gap: 5px; }.calendar-legend small { margin-inline-start: auto; font-size: 10px; }.calendar-legend i { width: 8px; height: 8px; border-radius: 50%; background: #3458d3; }.calendar-legend .legend-event { background: #7595ea; }
+.calendar-side { display: grid; gap: 14px; }.calendar-selected, .calendar-occasions { padding: 22px; }.calendar-selected h2 { color: #21325d; margin: 7px 0 5px; font-size: 16px; line-height: 1.7; }.calendar-selected > p { color: #536581; margin: 0; font-size: 12px; }.calendar-day-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0; }.calendar-day-times div { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f4f7ff; border-radius: 11px; padding: 11px; color: #536581; font-size: 11px; }.calendar-day-times strong { color: #263c76; font-size: 12px; }.calendar-selected > a { display: inline-flex; gap: 4px; align-items: center; color: #3153bc; font-size: 11px; font-weight: 700; }
+.calendar-occasions-title { display: flex; align-items: center; gap: 9px; color: #3e5fc8; }.calendar-occasions-title h2 { margin: 0; color: #26375f; font-size: 15px; }.calendar-occasions p, .calendar-occasions > small { display: block; color: #536581; font-size: 11px; line-height: 1.9; }.calendar-occasions ul { list-style: none; padding: 0; margin: 15px 0; display: grid; gap: 8px; }.calendar-occasions li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; background: #f4f7ff; }.calendar-occasions li span { display: grid; gap: 5px; }.calendar-occasions li strong { color: #2b3d6c; font-size: 12px; }.calendar-occasions li small { color: #536581; font-size: 10px; }.calendar-occasions li b { color: #3659c9; font-size: 18px; }
+.monthly-table-card { margin-top: 18px; padding: 24px; }.monthly-table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }.monthly-table-head p { margin: 0; color: #536581; font-size: 12px; line-height: 1.7; }.monthly-source { padding: 8px 10px; border-radius: 20px; background: #edf3ff; color: #3453ad; font-size: 11px; font-weight: 700; }
+.monthly-scroll-hint { display: none; color: #536581; font-size: 11px; }.monthly-table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid #e1eafa; border-radius: 14px; }.monthly-table-scroll table { width: 100%; min-width: 770px; border-collapse: collapse; text-align: center; font-size: 12px; }.monthly-table-scroll th, .monthly-table-scroll td { padding: 13px 10px; white-space: nowrap; border-bottom: 1px solid #ecf1fa; }.monthly-table-scroll thead { background: #eff4ff; color: #3a538d; }.monthly-table-scroll tbody { color: #34496e; }.monthly-table-scroll tr:last-child > * { border-bottom: 0; }.monthly-table-scroll .monthly-today { background: #f1f6ff; color: #2442a1; font-weight: 700; }
+.calendar-disclaimer { margin: 16px 0 0; color: #536581; font-size: 11px; line-height: 1.9; }
+
+/* Library is a clear outbound directory, not a scraped hadith database. */
+.library-intro { display: flex; align-items: center; gap: 20px; min-height: 150px; padding: 24px; border-radius: 22px; color: #fff; background: linear-gradient(270deg,rgba(20,40,114,.98),rgba(39,70,173,.89) 65%,rgba(31,55,150,.58)), url('/images/section-library.webp') left center / cover; }.library-intro > div { flex: 1; min-width: 0; }.library-intro-icon { width: 54px; height: 54px; display: grid; place-items: center; flex: 0 0 54px; color: #c8f8ff; border: 1px solid rgba(221,247,255,.35); border-radius: 17px; background: rgba(255,255,255,.12); }.library-intro > div > span { color: #c6f7ff; font-size: 11px; font-weight: 700; }.library-intro h2 { margin: 6px 0; font-size: 23px; }.library-intro p { margin: 0; max-width: 620px; color: #e6efff; font-size: 12px; line-height: 1.9; }
+.library-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 24px 0; }.library-toolbar .field-search { flex: 0 1 330px; }.library-filter { display: flex; flex-wrap: wrap; gap: 7px; }.library-filter button { min-height: 42px; padding: 0 15px; border-radius: 11px; background: #eaf0fc; color: #405780; font-size: 12px; font-weight: 700; }.library-filter button[aria-pressed='true'] { color: #fff; background: #3458d3; }
+.library-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }.library-book { min-height: 205px; position: relative; display: grid; align-content: start; gap: 14px; padding: 18px; transition: transform .2s, border-color .2s; }.library-book:hover { transform: translateY(-3px); border-color: #a6baf0; }.library-book-icon { display: grid; place-items: center; width: 44px; height: 44px; color: #3b5dc8; border-radius: 13px; background: #edf3ff; }.library-book-number { position: absolute; top: 20px; left: 18px; color: #526481; font: 700 10px 'DM Sans',sans-serif; }.library-book-copy { display: grid; gap: 5px; }.library-book-copy small { color: #4965bf; font-size: 10px; font-weight: 700; }.library-book-copy strong { color: #1f315a; font-size: 15px; }.library-book-copy > span { color: #536581; font-size: 11px; }.library-book-copy em { color: #536581; font: 11px 'DM Sans',sans-serif; text-align: right; }.library-book-link { display: flex; align-items: center; gap: 5px; color: #3153bd; font-size: 11px; font-weight: 700; }
+.library-notice { display: flex; gap: 10px; align-items: start; margin-top: 18px; padding: 14px; color: #3456bd; background: #edf3ff; border-radius: 14px; }.library-notice p { margin: 0; color: #455b7d; font-size: 11px; line-height: 1.9; }
+
+/* Keep the expanded navigation usable even on short viewports. */
+.bottom-more { max-height: calc(100dvh - 115px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 1100px) { .library-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 760px) {
+  .practice-layout, .calendar-layout { grid-template-columns: 1fr; }
+  .calendar-side { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .library-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .monthly-scroll-hint { display: block; }
+}
+@media (max-width: 520px) {
+  .reader-learning-options { align-items: stretch; }.reader-learning-options label { max-width: none; }.reader-learning-options > a { min-height: 40px; }
+  .practice-settings, .calendar-card, .monthly-table-card { padding: 17px; }.practice-session { padding: 0 17px 17px; }.practice-session-top { margin: 0 -17px 17px; padding: 20px; min-height: 190px; }.practice-reading-heading { flex-direction: column; align-items: start; }.practice-reading-heading h2 { font-size: 20px; }.practice-verse { padding: 14px; }.practice-verse .quran-text { font-size: 23px; }
+  .calendar-card-top { flex-wrap: wrap; }.calendar-card-top h2 { font-size: 19px; }.calendar-nav { margin-inline-start: auto; }.calendar-week, .calendar-days { gap: 4px; }.calendar-week span { font-size: 9px; }.calendar-day { min-height: 54px; border-radius: 10px; }.calendar-day strong { font-size: 13px; }.calendar-day small { font-size: 9px; }.calendar-side { grid-template-columns: 1fr; }.calendar-selected, .calendar-occasions { padding: 18px; }.calendar-legend { gap: 8px; }
+  .prayer-promo-grid { grid-template-columns: 1fr; }.library-intro { padding: 18px; gap: 12px; }.library-intro-icon { width: 42px; height: 42px; flex-basis: 42px; }.library-intro h2 { font-size: 19px; }.library-toolbar .field-search { flex: 1 1 100%; }.library-grid { gap: 8px; }.library-book { min-height: 190px; padding: 13px; }.library-book-copy strong { font-size: 13px; }
+}
+@media (max-width: 355px) { .calendar-card { padding: 12px; }.calendar-day { min-height: 48px; }.calendar-nav button { min-width: 38px; }.library-grid { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .library-book { transition: none; }.library-book:hover { transform: none; } }
