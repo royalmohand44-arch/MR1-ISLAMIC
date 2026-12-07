@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { mockApis } from './mocks.js';
+import { parseTanzilText } from '../../src/quranText.js';
 
-const quran = JSON.parse(readFileSync('public/data/quran-uthmani.json', 'utf8'));
+const chapters = JSON.parse(readFileSync('src/content/chapters.json', 'utf8')).chapters;
+const quran = parseTanzilText(readFileSync('public/data/quran-uthmani.txt', 'utf8'), chapters);
 const lastRead = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mr1-last-read')));
 
 test.beforeEach(async ({ page }) => { await mockApis(page); });
@@ -42,15 +44,15 @@ test('mushaf page navigation, exact Uthmani text, bookmarks and number validatio
   const basmala = await page.locator('.mushaf-basmala').first().textContent();
   const rest = await page.locator('[data-verse="2:1"]').textContent();
   expect(basmala + rest).toBe(quran['2'][0].text);
-  const before = await page.locator('.mushaf-verses').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const before = await page.locator('.mushaf-text-line').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   await page.getByLabel('تكبير خط المصحف').click();
-  const after = await page.locator('.mushaf-verses').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const after = await page.locator('.mushaf-text-line').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(after).toBeGreaterThan(before);
 
   await page.locator('#page-number').fill('٦٠٤');
   await page.getByRole('button', { name: 'انتقل', exact: true }).click();
   await expect(page.locator('[data-verse="114:6"]')).toBeVisible();
-  await expect(page.locator('.mushaf-surah')).toHaveCount(3);
+  await expect(page.locator('.mushaf-surah-heading')).toHaveCount(3);
   await expect(page.getByLabel('الصفحة التالية')).toBeDisabled();
   await page.locator('#page-number').fill('۶۰۵');
   await page.getByRole('button', { name: 'انتقل', exact: true }).click();

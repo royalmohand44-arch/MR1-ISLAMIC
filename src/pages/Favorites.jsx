@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, BookOpen, ChevronLeft, Heart, Sparkles } from 'lucide-react';
 import { useApp } from '../store';
 import { displayDhikrText, toArabic } from '../lib';
+import { mushafSurahLink } from '../mushaf';
 import { EmptyState, FavoriteButton, PageHeading } from '../components/UI';
 
 export default function Favorites() {
@@ -11,7 +12,7 @@ export default function Favorites() {
   const details = (favorite) => {
     if (favorite.type === 'surah') {
       const surah = chapters.find((item) => item.id === favorite.surah);
-      return surah && { title: `سورة ${surah.name}`, subtitle: `${toArabic(surah.total_verses)} آية · سورة ${surah.type === 'meccan' ? 'مكية' : 'مدنية'}`, to: `/quran/${surah.id}`, icon: BookOpen };
+      return surah && { title: `سورة ${surah.name}`, subtitle: `${toArabic(surah.total_verses)} آية · سورة ${surah.type === 'meccan' ? 'مكية' : 'مدنية'}`, to: mushafSurahLink(surah.id), icon: BookOpen };
     }
     if (favorite.type === 'ayah') {
       const surah = chapters.find((item) => item.id === favorite.surah);

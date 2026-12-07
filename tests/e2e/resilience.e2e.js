@@ -67,7 +67,7 @@ test('a superseded audio play rejection cannot overwrite the newer track', async
 
 test('missing local Quran is reported in mushaf and can be retried', async ({ page }) => {
   await mockApis(page, { offline: true });
-  const pattern = '**/data/quran-uthmani.json';
+  const pattern = '**/data/quran-uthmani.txt';
   await page.route(pattern, (route) => route.fulfill({ status: 404, body: 'not found' }));
   await page.goto('/#/mushaf/1');
   await expect(page.getByText('تعذّر تحميل المصحف')).toBeVisible();
@@ -79,7 +79,7 @@ test('missing local Quran is reported in mushaf and can be retried', async ({ pa
 
 test('individual surah has an online fallback if local Quran is unavailable', async ({ page }) => {
   await mockApis(page, { offline: true });
-  await page.route('**/data/quran-uthmani.json', (route) => route.fulfill({ status: 404, body: 'not found' }));
+  await page.route('**/data/quran-uthmani.txt', (route) => route.fulfill({ status: 404, body: 'not found' }));
   await page.route('https://api.alquran.cloud/v1/surah/1', (route) => route.fulfill({ json: {
     code: 200, data: { ayahs: Array.from({ length: 7 }, (_, index) => ({ numberInSurah: index + 1, text: `اختبار ${index + 1}` })) },
   } }));
@@ -144,9 +144,16 @@ test('all main routes fit widths from 320 to 1440 without uncaught errors', asyn
       await expect(page.locator(selector).first()).toBeVisible();
       const dimensions = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
       expect(dimensions.scroll, `${route} at ${width}px`).toBeLessThanOrEqual(dimensions.width);
-      const dock = await page.locator('.bottom-nav-wrap').boundingBox();
-      expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);
-      expect(dock.x + dock.width, `${route} dock at ${width}px`).toBeLessThanOrEqual(width + 1);
+      if (route.startsWith('/mushaf')) {
+        await expect(page.locator('.bottom-nav-wrap')).toHaveCount(0);
+        const nav = await page.locator('.mushaf-pagination').boundingBox();
+        expect(nav.x, `${route} navigation at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(nav.x + nav.width, `${route} navigation at ${width}px`).toBeLessThanOrEqual(width + 1);
+      } else {
+        const dock = await page.locator('.bottom-nav-wrap').boundingBox();
+        expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(dock.x + dock.width, `${route} dock at ${width}px`).toBeLessThanOrEqual(width + 1);
+      }
     }
   }
   expect(errors).toEqual([]);

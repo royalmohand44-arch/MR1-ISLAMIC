@@ -1,0 +1,43 @@
+Mushaf line-position metadata
+
+The numeric line and word positions in src/content/mushaf-lines.json were
+extracted and adapted from the Madina-1405H layout included in
+quran-madina-html 2.2.2 by Tarek Eldeeb:
+https://github.com/tarekeldeeb/quran-madina-html
+https://www.npmjs.com/package/quran-madina-html/v/2.2.2
+The upstream project credits the 1405H layout to DigitalKhatt by Amine Anane,
+sponsored by Tarteel: https://github.com/DigitalKhatt/digitalkhatt.org
+
+Original layout code and assets: Waqf General Public License 2.0.
+The derived position metadata and generator are also provided under Waqf 2.0.
+The authoritative Arabic license is Waqf-2.0-AR.txt. The accompanying English
+translation, Waqf-2.0-EN-informal.txt, is not authoritative.
+https://github.com/ojuba-org/waqf/tree/master/2.0
+
+Changes: only numeric page/line and word boundaries, relative line widths, surah headings
+and verse marker locations were extracted from the 1405H layout. Word boundaries were
+mapped onto the provided Tanzil Uthmani 1.1 text using its original UTF-16
+character offsets. Each of 6,236 verses was checked word-for-word against
+that layout (normalization was used solely to compare words, not to alter the
+text), and each verse page was checked against the existing 604-page index.
+The generated file contains positions, not Quran text. The modified source,
+including scripts/build-mushaf-layout.mjs, is available at:
+https://github.com/royalmohand44-arch/MR1-ISLAMIC
+https://github.com/royalmohand44-arch/MR1-ISLAMIC/tree/arena/feac71e8-mr1-islamic
+To regenerate, unpack quran-madina-html@2.2.2 and run:
+node scripts/build-mushaf-layout.mjs <unpacked-package>/assets/db/v2/Madina-1405H
+The visual design and Amiri Quran font differ from the printed edition; this
+is not a scanned or pixel-identical printed mushaf.
+
+Upstream package tarball SHA-256:
+a3cb8369387c460bf2ad7c2666704574d99869870dde264956a9bf71a9edb198
+Upstream 1405H manifest and 30 numbered shard files' combined SHA-256
+(each filename followed by a newline and then its unmodified file bytes):
+28242141b6294806be577a0a5ad88338ea362b43f28846486bb3f7dd946cf32e
+
+The separate Quran text file public/data/quran-uthmani.txt is the exact file
+supplied by the user, including the original notice. Tanzil Quran Text
+(Uthmani, Version 1.1), Copyright (C) 2007-2026 Tanzil Project, CC BY 3.0;
+permission to redistribute verbatim, not to change the text.
+https://tanzil.net/  https://tanzil.net/docs/text_license
+Its SHA-256 is aa0bf9278a177a12e6d9bef621ce37a1d24fa35168b5ae9c13ebcbe01e3686cf.

@@ -5,5 +5,6 @@ import './styles.css';
 import './liquid.css';
 import './features.css';
 import './editorial.css';
+import './mushaf.css';
 
 createRoot(document.getElementById('root')).render(<App/>);

@@ -36,7 +36,9 @@ test('the glass dock and its more menu work by keyboard and pointer', async ({ p
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await dock.getByRole('link', { name: 'المصحف' }).click();
   await expect(page.locator('.mushaf-paper')).toBeVisible();
-  await expect(dock.getByRole('link', { name: 'المصحف' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'العودة إلى فهرس السور' }).click();
+  await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
 });
 
 test('global search supports keyboard suggestions, submit, no results and Escape', async ({ page }) => {
@@ -51,8 +53,10 @@ test('global search supports keyboard suggestions, submit, no results and Escape
   await page.keyboard.press('Tab');
   await expect(result).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/quran\/2$/);
-  await expect(page.getByRole('heading', { name: 'سورة البقرة' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/mushaf\/2\?surah=2$/);
+  await expect(page.getByLabel('الانتقال إلى سورة في المصحف')).toHaveValue('2');
+  await page.getByRole('link', { name: 'العودة إلى فهرس السور' }).click();
+  await expect(search).toBeVisible();
 
   await search.fill('كلمة غير موجودة');
   await expect(page.getByText('لا توجد نتائج مطابقة')).toBeVisible();
@@ -61,7 +65,7 @@ test('global search supports keyboard suggestions, submit, no results and Escape
   await search.focus();
   await search.fill('الفاتحة');
   await search.press('Enter');
-  await expect(page).toHaveURL(/#\/quran\/1$/);
+  await expect(page).toHaveURL(/#\/mushaf\/1\?surah=1$/);
 });
 
 test('search suggestions and the more menu remain inside narrow phone screens', async ({ page }) => {

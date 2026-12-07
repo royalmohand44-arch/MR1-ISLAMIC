@@ -3,6 +3,7 @@ import { adhkar, chapters, fallbackReciters, juzs } from './data';
 import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer, formatHijri, getMoshaf, localDayKey, METHODS, toArabic } from './lib';
 import { validStoredCity } from './cities';
 import { createPracticeSession, nextPracticeStep, practiceAudioUrl } from './practice';
+import { parseTanzilText, verifyTanzilText } from './quranText';
 
 const AppContext = createContext(null);
 
@@ -179,10 +180,14 @@ export function AppProvider({ children }) {
 
   const ensureQuran = useCallback(() => {
     if (!quranPromise.current) {
-      quranPromise.current = fetch(`${import.meta.env.BASE_URL}data/quran-uthmani.json`)
+      quranPromise.current = fetch(`${import.meta.env.BASE_URL}data/quran-uthmani.txt`)
         .then((response) => {
           if (!response.ok) throw new Error('Local Quran unavailable');
-          return response.json();
+          return response.text();
+        })
+        .then(async (source) => {
+          await verifyTanzilText(source);
+          return parseTanzilText(source, chapters);
         })
         .then((data) => { setQuran(data); setQuranError(false); return data; })
         .catch((error) => { quranPromise.current = null; setQuranError(true); throw error; });

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../store';
 import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
+import { mushafSurahLink } from '../mushaf';
 
 const mainLinks = [
   { to: '/', label: 'الرئيسية', icon: Home, end: true },
@@ -44,7 +45,7 @@ function GlobalSearch() {
   const results = useMemo(() => {
     if (!normalized) return [];
     const surahs = chapters.filter((item) => normalizeArabic(`${item.name} ${item.transliteration} ${item.id}`).includes(normalized)).slice(0, 4)
-      .map((item) => ({ key: `s-${item.id}`, title: `سورة ${item.name}`, subtitle: `${toArabic(item.total_verses)} آية`, link: `/quran/${item.id}`, icon: BookOpen }));
+      .map((item) => ({ key: `s-${item.id}`, title: `سورة ${item.name}`, subtitle: `${toArabic(item.total_verses)} آية`, link: mushafSurahLink(item.id), icon: BookOpen }));
     const categories = adhkar.filter((item) => normalizeArabic(item.category).includes(normalized)).slice(0, 3)
       .map((item) => ({ key: `d-${item.id}`, title: item.category, subtitle: 'الأذكار والأدعية', link: `/adhkar/${item.id}`, icon: Sparkles }));
     return [...surahs, ...categories];
@@ -102,7 +103,7 @@ export function Footer() {
       </a>
     </div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✳</span> صُنع ليكون الخير أقرب إليك</span>
-      <div className="footer-legal">النص القرآني © 2007–2021 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></div>
+      <div className="footer-legal">النص القرآني © 2007–2026 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · فهرس السور والصفحات: <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a> · <a href="/licenses/MUSHAF-LAYOUT-SOURCE.txt" target="_blank" rel="noreferrer">مصدر تخطيط المصحف</a></div>
     </div>
   </footer>;
 }
@@ -167,20 +168,20 @@ function MiniPlayer() {
 export function Layout() {
   const route = useLocation();
   const { track } = useApp();
+  const immersive = route.pathname === '/mushaf' || route.pathname.startsWith('/mushaf/');
   const showMiniPlayer = track && route.pathname !== '/listen' && !(route.pathname === '/memorize' && track.kind === 'ayah');
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.title = route.pathname === '/' ? 'MR1 Islamic | مساحتك الإيمانية' : `${routeLabel(route.pathname)} | MR1 Islamic`;
   }, [route.pathname]);
-  return <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''}`}>
+  return <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''} ${immersive ? 'immersive-layout' : ''}`}>
     <button className="skip-link" onClick={() => document.getElementById('main-content')?.focus()}>تخطَّ إلى المحتوى</button>
     <div className="app-main">
-      <Topbar/>
+      {!immersive && <Topbar/>}
       <main id="main-content" className="page-content" tabIndex={-1}><Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense></main>
-      <Footer/>
+      {!immersive && <Footer/>}
     </div>
-    <MiniPlayer/>
-    <BottomNav/>
+    {!immersive && <><MiniPlayer/><BottomNav/></>}
   </div>;
 }
 

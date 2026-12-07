@@ -1,7 +1,7 @@
 import { chapters, juzs, mushafPages } from './data';
 
-// Page starts use the Tanzil 604-page index. This is one edition's verse-level
-// pagination; reflowing text is intentionally not an exact printed line layout.
+// Page starts use the existing 604-page index. The reader separately maps
+// Madina-1405H line boundaries; fonts and responsive wrapping can differ.
 const compare = (a, b) => a.sura - b.sura || a.aya - b.aya;
 
 export function mushafPageForVerse(surah, ayah) {
@@ -40,10 +40,6 @@ export function juzForPage(page) {
   return current?.index || 1;
 }
 
-// Preserve every code point: some surahs have a different vocalization in the
-// source basmala. Return exact fragments solely to render them on separate lines.
-export function splitOpeningBasmala(surah, verse) {
-  if (Number(surah) === 1 || Number(surah) === 9 || verse?.verse !== 1) return null;
-  const match = verse.text.match(/^(?:بِسْمِ|بِّسْمِ) ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ(?= )/u);
-  return match ? { basmala: match[0], remainder: verse.text.slice(match[0].length) } : null;
-}
+export { splitOpeningBasmala } from './quranText';
+
+export const mushafSurahLink = (surah) => `/mushaf/${mushafPageForVerse(surah, 1)}?surah=${Number(surah)}`;
