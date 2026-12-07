@@ -7,14 +7,16 @@ test('offline prayer/reciter/tafsir fallbacks keep the local Quran usable', asyn
   await expect(page.getByText('حساب تقريبي')).toBeVisible();
   await expect(page.locator('.schedule-item strong').first()).not.toHaveText('—');
   await page.goto('/#/listen');
-  await expect(page.getByText('تعذّر تحميل القائمة الكاملة الآن؛', { exact: false })).toBeVisible();
+  await expect(page.getByText('تظهر قائمة القرّاء المدمجة؛', { exact: false })).toBeVisible();
   await expect(page.locator('.reciter-card')).toHaveCount(6);
   await page.goto('/#/quran/1');
   await expect(page.locator('.ayah-card')).toHaveCount(7);
   await page.getByRole('button', { name: 'تفسير الآية ١' }).click();
+  await expect(page.locator('#ayah-1 .tafsir-body')).toContainText('الفاتحة');
+  await page.locator('#ayah-1').getByLabel('اختر التفسير').selectOption('ar.jalalayn');
   await expect(page.getByText('تعذّر تحميل التفسير.', { exact: false })).toBeVisible();
   await page.route('https://api.alquran.cloud/v1/ayah/**', (route) => route.fulfill({ json: {
-    code: 200, data: { text: 'تفسير بعد إعادة المحاولة', numberInSurah: 1, surah: { number: 1 }, edition: { identifier: 'ar.muyassar' } },
+    code: 200, data: { text: 'تفسير بعد إعادة المحاولة', numberInSurah: 1, surah: { number: 1 }, edition: { identifier: 'ar.jalalayn' } },
   } }));
   await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.getByText('تفسير بعد إعادة المحاولة')).toBeVisible();
@@ -146,9 +148,18 @@ test('editorial artwork and the supplied brand load while reduced motion stays q
   await expect(page.locator('.quick-card').first()).toHaveCSS('transform', 'none');
   const instagram = page.locator('.footer-social');
   await expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/iammuhannd/');
+  await expect(instagram).toHaveAttribute('aria-label', /إنستغرام/);
   await instagram.scrollIntoViewIfNeeded();
-  await expect.poll(() => instagram.locator('img').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
-  expect((await instagram.locator('img').boundingBox()).width).toBeGreaterThanOrEqual(160);
+  await expect(instagram.locator('img')).toHaveCount(0);
+  await expect(instagram.locator('svg')).toHaveCount(1);
+  const socialBox = await instagram.boundingBox();
+  expect(socialBox.width).toBeGreaterThanOrEqual(44);
+  expect(socialBox.height).toBeGreaterThanOrEqual(44);
+  const footerMark = page.locator('.footer .brand-symbol img');
+  await expect(footerMark).toHaveAttribute('src', '/images/mr1-mark.webp');
+  await expect.poll(() => footerMark.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  const qrResponse = await page.request.get('/images/instagram-qr.png');
+  expect(qrResponse.headers()['content-type'] || '').not.toMatch(/^image\//);
 });
 
 test('the hero and navigation remain usable without the illustration or WebGL', async ({ page }) => {

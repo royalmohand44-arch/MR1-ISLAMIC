@@ -46,7 +46,13 @@ test('the default dark theme, saved day mode, reload and reader switch stay in s
 test('saved or invalid preferences are applied before React loads', async ({ page }) => {
   await mockApis(page, { offline: true });
   await page.goto('/#/');
-  await page.evaluate(() => localStorage.setItem('mr1-theme', 'light'));
+  await page.evaluate(async () => {
+    localStorage.setItem('mr1-theme', 'light');
+    if (navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  });
   await page.route('**/*', (route) => route.request().resourceType() === 'script' ? route.abort() : route.continue());
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

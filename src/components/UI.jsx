@@ -2,12 +2,13 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Sparkles, Sun,
+  Clock3, Compass, Headphones, Home, Instagram, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Settings, Sparkles, Sun, User, UserCheck,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
 import { mushafSurahLink } from '../mushaf';
+import { ActiveAlertBanner, PermissionLaunchBanner } from './PermissionBanner';
 
 const mainLinks = [
   { to: '/', label: 'الرئيسية', icon: Home, end: true },
@@ -24,6 +25,8 @@ const toolLinks = [
   { to: '/memorize', label: 'مساحة الحفظ', icon: Repeat2 },
   { to: '/calendar', label: 'التقويم الهجري', icon: CalendarDays },
   { to: '/library', label: 'مكتبة الحديث', icon: LibraryBig },
+  { to: '/settings', label: 'الإعدادات', icon: Settings },
+  { to: '/account', label: 'الحساب والمزامنة', icon: User },
 ];
 
 const routeLabel = (path) => [...mainLinks, ...toolLinks]
@@ -31,7 +34,7 @@ const routeLabel = (path) => [...mainLinks, ...toolLinks]
 
 export function Brand({ compact = false }) {
   return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label="MR1 ISLAMIC — الرئيسية">
-    <span className="brand-symbol" aria-hidden="true"><img src="/images/mr1-mark.webp" alt="" width="800" height="407"/></span>
+    <span className="brand-symbol" aria-hidden="true"><img src="/images/mr1-mark.webp" alt="" width="986" height="424"/></span>
     {!compact && <span className="brand-copy"><strong>ISLAMIC</strong><small>نُورٌ لِكُلِّ يَوْم</small></span>}
   </Link>;
 }
@@ -86,17 +89,24 @@ export function ThemeToggle({ inReader = false }) {
 }
 
 function Topbar() {
-  const { hijriDate } = useApp();
+  const { hijriDate, user, profile } = useApp();
   const route = useLocation();
   const label = routeLabel(route.pathname);
+  const accountLabel = user
+    ? `الحساب: ${profile?.displayName || user.email || 'مسجّل'}`
+    : 'الحساب وتسجيل الدخول';
   return <header className="topbar">
     <div className="topbar-inner">
-      <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'نور يومك يبدأ هنا' : label}</strong></div></div>
+      <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'طمأنينةٌ تُضيء يومك' : label}</strong></div></div>
       <div className="topbar-actions">
         <GlobalSearch/>
         <ThemeToggle/>
-        <Link to="/favorites" className="header-favorite" aria-label="المفضلة"><Bookmark size={19}/></Link>
-        <div className="topbar-date" title="التاريخ الهجري تقريبي وقد يختلف حسب الرؤية"><CalendarDays size={17}/><span>{hijriDate}</span></div>
+        <Link to="/favorites" className="header-favorite" aria-label="المفضلة" title="المفضلة"><Bookmark size={19}/></Link>
+        <Link to="/settings" className="header-settings" aria-label="الإعدادات" title="الإعدادات"><Settings size={19}/></Link>
+        <Link to="/account" className={`header-account ${user ? 'signed-in' : ''}`} aria-label={accountLabel} title={accountLabel}>
+          {user ? <UserCheck size={19}/> : <User size={19}/>}
+        </Link>
+        <div className="topbar-date"><CalendarDays size={17}/><span>{hijriDate}</span></div>
       </div>
     </div>
   </header>;
@@ -105,16 +115,13 @@ function Topbar() {
 export function Footer() {
   return <footer className="footer">
     <div className="footer-top">
-      <div className="footer-intro"><Brand/><p>مساحة تجمع ما يُنير يومك،<br/>لتكون أقرب إلى الخير كل يوم.</p><span className="footer-signature" aria-hidden="true">MR1 ISLAMIC <b>✳</b> A LITTLE CLOSER, EVERY DAY</span></div>
-      <div className="footer-explore"><strong>ابدأ من هنا</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/library">مكتبة الحديث</Link></div>
-      <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noreferrer">
-        <img src="/images/instagram-qr.png" alt="" width="720" height="827" loading="lazy"/>
-        <span><small>لِنَبْقَ عَلَى تَوَاصُل</small><strong>تابعنا على<br/>إنستغرام <ArrowUpLeft size={16}/></strong><b dir="ltr">@iammuhannd</b><span className="sr-only">، يفتح في نافذة جديدة</span></span>
+      <div className="footer-intro"><Brand/><p>رفيقُك اليوميُّ للقرآن والذكر والصلاة.</p></div>
+      <div className="footer-explore"><strong>أقسام سريعة</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/settings">الإعدادات</Link></div>
+      <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noopener noreferrer" aria-label="حسابنا على إنستغرام (يفتح في نافذة جديدة)" title="حسابنا على إنستغرام">
+        <Instagram size={22} aria-hidden="true"/>
       </a>
     </div>
-    <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✳</span> صُنع ليكون الخير أقرب إليك</span>
-      <div className="footer-legal">النص القرآني © 2007–2026 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="/licenses/PROJECT-NOTICES.txt" target="_blank" rel="noreferrer">الحقوق والتراخيص</a></div>
-    </div>
+    <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b></span></div>
   </footer>;
 }
 
@@ -143,8 +150,6 @@ function BottomNav() {
   const isMoreActive = open || toolLinks.some((item) => route.pathname.startsWith(item.to));
   const isCurrentLink = (to) => to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
   const activeIndex = isMoreActive ? bottomLinks.length : bottomLinks.findIndex(({ to }) => isCurrentLink(to));
-  // The dock has a 2px grid gap. The indicator is exactly one grid cell wide,
-  // so it can slide between cells without measuring layout or blocking clicks.
   const indicatorShift = `translateX(calc(${-100 * Math.max(activeIndex, 0)}% - ${2 * Math.max(activeIndex, 0)}px))`;
   return <div className="bottom-nav-wrap" ref={container}>
     <nav className="bottom-nav" aria-label="التنقل السفلي">
@@ -164,10 +169,10 @@ function MiniPlayer() {
   const page = useLocation();
   if (!track || page.pathname === '/listen' || (page.pathname === '/memorize' && track.kind === 'ayah')) return null;
   const surah = chapters.find((item) => item.id === track.surah);
-  const destination = track.kind === 'ayah' ? '/memorize' : '/listen';
+  const destination = track.kind === 'ayah' ? '/memorize' : track.kind === 'ayah-single' ? `/quran/${track.surah}?ayah=${track.ayah}` : '/listen';
   return <div className="mini-player" aria-label="مشغل التلاوة">
     <button className="mini-play" onClick={toggleAudio} aria-label={audioPlaying ? 'إيقاف مؤقت' : 'تشغيل'}>{audioPlaying ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button>
-    <Link to={destination} className="mini-info"><strong>سورة {surah?.name}{track.kind === 'ayah' ? ` · الآية ${toArabic(track.ayah)}` : ''}</strong><span>{audioError || track.reciter}</span></Link>
+    <Link to={destination} className="mini-info"><strong>سورة {surah?.name}{(track.kind === 'ayah' || track.kind === 'ayah-single') ? ` · الآية ${toArabic(track.ayah)}` : ''}</strong><span>{audioError || track.reciter}</span></Link>
     <span className="mini-time" dir="ltr">{formatAudioTime(audioTime)}</span>
     <input className="audio-range mini-range" aria-label="موضع التلاوة" type="range" min="0" max={Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : 0} value={Math.min(audioTime, Number.isFinite(audioDuration) ? audioDuration : 0)} onChange={(event) => seekAudio(event.target.value)} dir="ltr"/>
     <span className="mini-time" dir="ltr">{formatAudioTime(audioDuration)}</span>
@@ -188,7 +193,10 @@ export function Layout() {
     <button className="skip-link" onClick={() => document.getElementById('main-content')?.focus()}>تخطَّ إلى المحتوى</button>
     <div className="app-main">
       {!immersive && <Topbar/>}
-      <main id="main-content" className="page-content" tabIndex={-1}><Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense></main>
+      <main id="main-content" className="page-content" tabIndex={-1}>
+        {!immersive && <><ActiveAlertBanner/><PermissionLaunchBanner/></>}
+        <Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense>
+      </main>
       {!immersive && <Footer/>}
     </div>
     {!immersive && <><MiniPlayer/><BottomNav/></>}
@@ -205,7 +213,7 @@ export function SectionHeading({ eyebrow, title, subtitle, to, action = 'عرض 
 
 const sectionNumbers = {
   quran: '01', mushaf: '01', memorize: '02', adhkar: '03', prayer: '04',
-  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10',
+  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10', settings: '11',
 };
 
 export function PageHeading({ eyebrow, title, description, icon: Icon, children }) {

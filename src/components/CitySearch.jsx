@@ -36,6 +36,5 @@ export default function CitySearch() {
     {result.status === 'ready' && result.items.length > 0 && <ul className="city-results" aria-label="نتائج البحث عن المدن">{result.items.map(({ city, name, country, region }) => <li key={city.id}><button type="button" onClick={() => {
       setLocation(city); setQuery(''); setResult({ status: 'idle', items: [] }); notify(`تم اختيار ${city.label}`);
     }}><MapPin size={16}/><span><strong>{city.label}</strong><small dir="auto">{name} · {country}{region ? ` · ${region}` : ''}</small></span></button></li>)}</ul>}
-    <small className="city-credit">المدن: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · <a href="/licenses/GEONAMES-SOURCE.txt" target="_blank" rel="noreferrer">المصدر والتعديلات</a></small>
   </div>;
 }

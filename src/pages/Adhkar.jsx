@@ -23,7 +23,6 @@ export function AdhkarHome() {
     })}</div>
     <div className="list-caption adhkar-list-header"><div><h2>مجموعات الأذكار</h2><p>أذكار وأدعية لمواقف يومك المختلفة</p></div><label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث عن ذكر أو دعاء..." aria-label="بحث في مجموعات الأذكار"/></label></div>
     {filtered.length ? <div className="category-grid">{filtered.map((category, index) => <Link to={`/adhkar/${category.id}`} className="category-card surface" key={category.id}><span className={`category-icon category-tone-${index % 4}`}><Sparkles size={19}/></span><span><strong>{category.category}</strong><small>{toArabic(category.array.length)} ذكر ودعاء</small></span><ChevronLeft size={17}/></Link>)}</div> : <EmptyState title="لم نجد أذكارًا مطابقة" description="جرّب البحث بكلمة أخرى."/>}
-    <p className="adhkar-review-note">لم تُراجع جميع نصوص الأذكار مراجعة شرعية مستقلة.</p>
   </div>;
 }
 

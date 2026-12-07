@@ -1,10 +1,29 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhkar, chapters, fallbackReciters, juzs } from './data';
 import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer, formatHijri, getMoshaf, localDayKey, METHODS, toArabic } from './lib';
 import { validStoredCity } from './cities';
 import { createPracticeSession, nextPracticeStep, practiceAudioUrl } from './practice';
 import { parseTanzilText, verifyTanzilText } from './quranText';
 import { DEFAULT_TASBIH, normalizeDhikrProgress, normalizeFavorites, normalizeLastRead, normalizePrayerMethod, normalizeTasbih } from './persistedState';
+import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_STORAGE_KEY } from './settings';
+import { useTheme } from './theme';
+import { supabase } from './supabase';
+import {
+  fetchCloudSnapshot, mergeUserState, pushCloudSnapshot,
+  saveProfileDisplayName, translateAuthError,
+} from './cloudSync';
+import {
+  audioOfflineKey, clearAllOfflineAudio, downloadAudioOffline, downloadMushafOffline,
+  isAudioOffline, isMushafOfflineReady, readMushafOfflineFlag, readOfflineAudioIndex,
+  removeAudioOffline, removeMushafOffline, resolvePlayableAudioSrc, useOnlineStatus,
+} from './offline';
+import {
+  checkDueWebTriggers, getPermissionStates, playAdhanSound,
+  requestNotificationPermission, scheduleAppNotifications, showInstantNotification, stopAdhanSound,
+} from './notifications';
 
 const AppContext = createContext(null);
 
@@ -24,7 +43,16 @@ function useStoredState(key, initial, normalize = (value) => value) {
 }
 
 export function AppProvider({ children }) {
+  const online = useOnlineStatus();
+  const { theme, setTheme } = useTheme();
   const [now, setNow] = useState(() => new Date());
+  const [settings, setSettings] = useStoredState(SETTINGS_STORAGE_KEY, () => structuredClone(DEFAULT_SETTINGS), normalizeSettings);
+  const updateSettings = useCallback((patch) => {
+    setSettings((old) => normalizeSettings(typeof patch === 'function' ? patch(old) : { ...old, ...patch }));
+  }, [setSettings]);
+
+  const [permissions, setPermissions] = useState({ notifications: 'prompt', location: 'prompt' });
+
   // Save a built-in city ID or a public GeoNames city center, never device GPS.
   const [location, setLocationState] = useState(() => {
     try {
@@ -37,12 +65,12 @@ export function AppProvider({ children }) {
   });
   const [locationBusy, setLocationBusy] = useState(false);
   const locationRequest = useRef(0);
-  // Selecting a city supersedes any still-pending device position request.
   const setLocation = useCallback((city) => {
     locationRequest.current += 1;
     setLocationBusy(false);
     setLocationState(city);
   }, []);
+
   const [methodId, setMethodId] = useStoredState('mr1-prayer-method', 5, (value) => normalizePrayerMethod(value, METHODS));
   const [apiPrayer, setApiPrayer] = useState({ status: 'loading' });
   const [favorites, setFavorites] = useStoredState('mr1-favorites', [], (value) => normalizeFavorites(value, chapters, adhkar));
@@ -67,7 +95,35 @@ export function AppProvider({ children }) {
   const practiceRef = useRef(null);
   const audioRef = useRef(null);
   const audioRequest = useRef(0);
+  const activeObjectUrl = useRef(null);
   const lastAudioSecond = useRef(-1);
+
+  const [mushafOffline, setMushafOffline] = useState(() => Capacitor.isNativePlatform() || readMushafOfflineFlag());
+  const [mushafDownloadProgress, setMushafDownloadProgress] = useState(null);
+  const [offlineAudio, setOfflineAudio] = useState(() => readOfflineAudioIndex());
+  const [audioDownloading, setAudioDownloading] = useState({});
+  const [adhanPlaying, setAdhanPlaying] = useState(false);
+  const [activeAlert, setActiveAlert] = useState(null);
+
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const hydratedUserRef = useRef(null);
+  const suppressNextPushRef = useRef(false);
+  const pendingSignupRef = useRef(false);
+  const syncTimerRef = useRef(null);
+  const stateRef = useRef(null);
+  stateRef.current = { favorites, lastRead, tasbih, dhikrProgress, settings, location, methodId, theme };
+
+  useEffect(() => {
+    isMushafOfflineReady().then((ready) => setMushafOffline(ready)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    getPermissionStates().then(setPermissions).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (location.id === 'current') return;
@@ -95,14 +151,16 @@ export function AppProvider({ children }) {
   const prayerRequestKey = `${location.latitude},${location.longitude},${methodId},${dayKey}`;
 
   useEffect(() => {
+    if (!online || settings.autoCalculateOffline) {
+      setApiPrayer({ status: 'offline', key: prayerRequestKey });
+      return undefined;
+    }
     const controller = new AbortController();
     let active = true;
     const timer = window.setTimeout(() => controller.abort(), 7000);
     setApiPrayer({ status: 'loading', key: prayerRequestKey });
     const getDay = async (date) => {
       const params = new URLSearchParams({ latitude: String(location.latitude), longitude: String(location.longitude), method: String(methodId) });
-      // Known city zones are explicit. For GPS, let the service infer the zone
-      // before updating the session, since the browser may be set elsewhere.
       if (location.id !== 'current') params.set('timezonestring', location.timeZone);
       const response = await fetch(`https://api.aladhan.com/v1/timings/${date}?${params}`, { signal: controller.signal });
       if (!response.ok) throw new Error('Prayer times unavailable');
@@ -124,7 +182,6 @@ export function AppProvider({ children }) {
         const apiZone = today.meta?.timezone;
         if (location.id === 'current' && apiZone && apiZone !== location.timeZone) {
           try {
-            // Validate the service's time zone and never apply a stale result to a newer location.
             new Intl.DateTimeFormat('en', { timeZone: apiZone }).format();
             setLocationState((old) => old.id === 'current' && old.latitude === location.latitude && old.longitude === location.longitude
               ? { ...old, timeZone: apiZone } : old);
@@ -132,12 +189,11 @@ export function AppProvider({ children }) {
         }
       })
       .catch(() => {
-        // A timeout is an offline fallback; a cancelled, superseded request is ignored.
         if (active) setApiPrayer((current) => current.key === prayerRequestKey ? { status: 'offline', key: prayerRequestKey } : current);
       })
       .finally(() => window.clearTimeout(timer));
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
-  }, [prayerRequestKey, dayKey, tomorrowKey, location.latitude, location.longitude, location.id, location.timeZone, methodId]);
+  }, [prayerRequestKey, dayKey, tomorrowKey, location.latitude, location.longitude, location.id, location.timeZone, methodId, online, settings.autoCalculateOffline]);
 
   const fallbackToday = useMemo(() => calculateTimings(location, now, methodId), [location, dayKey, methodId]); // eslint-disable-line react-hooks/exhaustive-deps
   const fallbackTomorrow = useMemo(() => calculateTimings(location, now, methodId, 1), [location, dayKey, methodId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,39 +201,158 @@ export function AppProvider({ children }) {
   const timings = isLivePrayer ? apiPrayer.today : fallbackToday;
   const tomorrowTimings = isLivePrayer ? apiPrayer.tomorrow : fallbackTomorrow;
   const nextPrayer = findNextPrayer(timings, tomorrowTimings, now, location.timeZone);
-  // Refresh exactly at the next prayer, rather than re-rendering every page every second.
+
   useEffect(() => {
     if (!nextPrayer) return undefined;
     const delay = Math.max(0, nextPrayer.remaining * 1000 - now.getMilliseconds() + 200);
     const timer = window.setTimeout(() => setNow(new Date()), delay);
     return () => window.clearTimeout(timer);
   }, [nextPrayer?.key, nextPrayer?.remaining, nextPrayer?.tomorrow, now]);
+
   const hijri = isLivePrayer ? apiPrayer.hijri : null;
   const hijriDate = hijri?.day && hijri?.month?.ar && hijri?.year
     ? `${toArabic(Number(hijri.day))} ${hijri.month.ar} ${toArabic(Number(hijri.year))} هـ`
     : formatHijri(now, location.timeZone);
   const currentMethod = METHODS.find((item) => item.id === Number(methodId)) || METHODS[0];
 
-  const locate = useCallback(() => {
-    if (!navigator.geolocation) { notify('المتصفح لا يدعم تحديد الموقع. يمكنك اختيار مدينة من مواقيت الصلاة.'); return; }
+  const locate = useCallback(async ({ silent = false } = {}) => {
     const request = ++locationRequest.current;
     setLocationBusy(true);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const perm = await Geolocation.requestPermissions();
+        setPermissions((old) => ({ ...old, location: perm.location || 'prompt' }));
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+        if (request !== locationRequest.current) return;
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';
+        setLocationState({ id: 'current', label: 'موقعك الحالي', latitude: pos.coords.latitude, longitude: pos.coords.longitude, timeZone });
+        setLocationBusy(false);
+        if (!silent) notify('تم تحديث موقعك بنجاح');
+      } catch {
+        if (request !== locationRequest.current) return;
+        setLocationBusy(false);
+        if (!silent) notify('تعذّر تحديد الموقع. تأكد من السماح به أو اختر مدينة يدويًا.');
+      }
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationBusy(false);
+      if (!silent) notify('المتصفح لا يدعم تحديد الموقع. يمكنك اختيار مدينة من مواقيت الصلاة.');
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (request !== locationRequest.current) return;
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';
         setLocationState({ id: 'current', label: 'موقعك الحالي', latitude: coords.latitude, longitude: coords.longitude, timeZone });
         setLocationBusy(false);
-        notify('تم تحديث موقعك بنجاح');
+        getPermissionStates().then(setPermissions).catch(() => {});
+        if (!silent) notify('تم تحديث موقعك بنجاح');
       },
       () => {
         if (request !== locationRequest.current) return;
         setLocationBusy(false);
-        notify('تعذّر تحديد الموقع. تأكد من السماح به أو اختر مدينة يدويًا.');
+        getPermissionStates().then(setPermissions).catch(() => {});
+        if (!silent) notify('تعذّر تحديد الموقع. تأكد من السماح به أو اختر مدينة يدويًا.');
       },
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
     );
   }, [notify]);
+
+  // Native launch permissions + notification tap routing
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    let handle = null;
+    LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      const route = event?.notification?.extra?.route;
+      if (route) window.location.hash = `#${route.startsWith('/') ? route : `/${route}`}`;
+    }).then((listener) => { handle = listener; }).catch(() => {});
+    if (!settings.onboardingDone) {
+      (async () => {
+        const notifStatus = await requestNotificationPermission();
+        updateSettings({
+          onboardingDone: true,
+          notificationsEnabled: notifStatus === 'granted',
+        });
+        await locate({ silent: true });
+        setPermissions(await getPermissionStates());
+      })();
+    }
+    return () => { handle?.remove?.().catch?.(() => {}); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Service worker notification click routing on Web
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+    const handler = (event) => {
+      if (event.data?.type === 'mr1-navigate' && event.data.route) {
+        window.location.hash = `#${event.data.route.startsWith('/') ? event.data.route : `/${event.data.route}`}`;
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handler);
+    return () => navigator.serviceWorker.removeEventListener('message', handler);
+  }, []);
+
+  // Sync native scheduled notifications when relevant state changes
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    scheduleAppNotifications({ settings, location, methodId });
+  }, [settings, location, methodId]);
+
+  // Web foreground prayer & adhkar trigger watcher
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || !settings.notificationsEnabled) return undefined;
+    const check = () => {
+      const due = checkDueWebTriggers({ settings, timings, now: new Date(), timeZone: location.timeZone });
+      if (!due) return;
+      setActiveAlert(due);
+      showInstantNotification(due.title, due.body, due.route);
+      if (due.playAdhan) {
+        setAdhanPlaying(true);
+        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false));
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 15000);
+    return () => window.clearInterval(timer);
+  }, [settings, timings, location.timeZone]);
+
+  const requestPermissionsFlow = useCallback(async ({ askLocation = true } = {}) => {
+    const notif = await requestNotificationPermission();
+    const enabled = notif === 'granted';
+    updateSettings({ onboardingDone: true, notificationsEnabled: enabled || settings.notificationsEnabled });
+    if (askLocation) await locate({ silent: true });
+    const nextPerm = await getPermissionStates();
+    setPermissions(nextPerm);
+    if (enabled) notify('تم تفعيل التنبيهات بنجاح');
+    else notify('تم حفظ التفضيل — يمكنك تفعيل التنبيهات لاحقًا من الإعدادات');
+    return nextPerm;
+  }, [locate, notify, settings.notificationsEnabled, updateSettings]);
+
+  const previewAdhan = useCallback(() => {
+    if (adhanPlaying) {
+      stopAdhanSound();
+      setAdhanPlaying(false);
+      return;
+    }
+    setAdhanPlaying(true);
+    playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false)).then((ok) => {
+      if (!ok) {
+        setAdhanPlaying(false);
+        notify('اضغط مرة أخرى لتشغيل صوت الأذان');
+      }
+    });
+  }, [adhanPlaying, notify, settings.adhanVolume]);
+
+  const stopAdhan = useCallback(() => {
+    stopAdhanSound();
+    setAdhanPlaying(false);
+  }, []);
+
+  const dismissAlert = useCallback(() => {
+    stopAdhan();
+    setActiveAlert(null);
+  }, [stopAdhan]);
 
   const ensureQuran = useCallback(() => {
     if (!quranPromise.current) {
@@ -196,7 +371,6 @@ export function AppProvider({ children }) {
     return quranPromise.current;
   }, []);
 
-  // The complete local text works without a network. AlQuran Cloud is a fallback for an individual surah.
   const getSurah = useCallback(async (id) => {
     try {
       const text = await ensureQuran();
@@ -220,11 +394,73 @@ export function AppProvider({ children }) {
         if (!valid.length) throw new Error('Invalid reciters');
         setReciters(valid);
         setReciterStatus('live');
+        try { localStorage.setItem('mr1-reciters-cache', JSON.stringify(valid.slice(0, 60))); } catch { /* ignore */ }
       })
       .catch(() => setReciterStatus('fallback'))
       .finally(() => window.clearTimeout(timeout));
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, []);
+
+  const downloadMushaf = useCallback(async () => {
+    if (mushafDownloadProgress !== null) return false;
+    setMushafDownloadProgress(5);
+    try {
+      await downloadMushafOffline((pct) => setMushafDownloadProgress(pct));
+      setMushafOffline(true);
+      setMushafDownloadProgress(null);
+      notify('تم تحميل المصحف الشريف للعمل دون إنترنت');
+      return true;
+    } catch {
+      setMushafDownloadProgress(null);
+      notify('تعذّر تحميل المصحف؛ تحقق من الاتصال وأعد المحاولة');
+      return false;
+    }
+  }, [mushafDownloadProgress, notify]);
+
+  const deleteMushafOffline = useCallback(async () => {
+    await removeMushafOffline();
+    setMushafOffline(Capacitor.isNativePlatform());
+    notify('تم حذف نسخة المصحف المحفوظة');
+  }, [notify]);
+
+  const downloadSurahAudio = useCallback(async (reciter, surah) => {
+    const moshaf = getMoshaf(reciter);
+    const url = audioUrl(moshaf, surah);
+    if (!url) { notify('هذه السورة غير متاحة للتحميل'); return false; }
+    const chapter = chapters.find((item) => item.id === Number(surah));
+    const key = audioOfflineKey(reciter.id, Number(surah));
+    setAudioDownloading((old) => ({ ...old, [key]: 1 }));
+    try {
+      await downloadAudioOffline(
+        { key, url, title: `سورة ${chapter?.name || surah}`, subtitle: reciter.name },
+        (pct) => setAudioDownloading((old) => ({ ...old, [key]: pct })),
+      );
+      setOfflineAudio(readOfflineAudioIndex());
+      notify(`تم تحميل سورة ${chapter?.name || ''} للاستماع دون إنترنت`);
+      return true;
+    } catch {
+      notify('تعذّر تحميل التلاوة؛ تحقق من الاتصال وأعد المحاولة');
+      return false;
+    } finally {
+      setAudioDownloading((old) => {
+        const next = { ...old };
+        delete next[key];
+        return next;
+      });
+    }
+  }, [notify]);
+
+  const removeOfflineAudioItem = useCallback(async (key) => {
+    await removeAudioOffline(key);
+    setOfflineAudio(readOfflineAudioIndex());
+    notify('تم حذف التلاوة المحفوظة');
+  }, [notify]);
+
+  const clearOfflineAudio = useCallback(async () => {
+    await clearAllOfflineAudio();
+    setOfflineAudio({});
+    notify('تم حذف جميع التلاوات المحفوظة');
+  }, [notify]);
 
   const toggleFavorite = useCallback((favorite) => {
     setFavorites((previous) => previous.some((item) => item.key === favorite.key)
@@ -262,6 +498,14 @@ export function AppProvider({ children }) {
     setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
     if (practiceRef.current?.status === 'active') updatePractice({ ...practiceRef.current, status: 'error' });
   }, [updatePractice]);
+
+  const revokeActiveObjectUrl = useCallback(() => {
+    if (activeObjectUrl.current) {
+      activeObjectUrl.current();
+      activeObjectUrl.current = null;
+    }
+  }, []);
+
   const playTrack = useCallback((nextTrack) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -271,17 +515,32 @@ export function AppProvider({ children }) {
     setAudioDuration(0);
     lastAudioSecond.current = -1;
     const request = ++audioRequest.current;
-    if (audio.getAttribute('src') !== nextTrack.src || audio.error) audio.src = nextTrack.src;
-    else {
-      // Repeating the same ayah reuses the loaded clip rather than fetching it again.
-      try { audio.currentTime = 0; } catch { audio.src = nextTrack.src; }
+    const startPlayback = (targetSrc, revoke = null) => {
+      if (request !== audioRequest.current) {
+        revoke?.();
+        return;
+      }
+      if (audio.getAttribute('src') !== targetSrc || audio.error) {
+        revokeActiveObjectUrl();
+        activeObjectUrl.current = revoke;
+        audio.src = targetSrc;
+      } else {
+        revoke?.();
+        try { audio.currentTime = 0; } catch { audio.src = targetSrc; }
+      }
+      audio.play().catch(() => {
+        if (request === audioRequest.current) failAudio();
+      });
+    };
+    if (isAudioOffline(nextTrack.src)) {
+      resolvePlayableAudioSrc(nextTrack.src)
+        .then((resolved) => startPlayback(resolved.src, resolved.revoke))
+        .catch(() => startPlayback(nextTrack.src));
+      return;
     }
-    audio.play().catch(() => {
-      // A new track or pause can abort an older play() promise; only the most
-      // recent action is allowed to report an error for the current track.
-      if (request === audioRequest.current) failAudio();
-    });
-  }, [failAudio]);
+    startPlayback(nextTrack.src);
+  }, [failAudio, revokeActiveObjectUrl]);
+
   const playSurah = useCallback((reciter, surah) => {
     const moshaf = getMoshaf(reciter);
     const src = audioUrl(moshaf, surah);
@@ -291,23 +550,41 @@ export function AppProvider({ children }) {
     setSelectedSurah(Number(surah));
     playTrack({ kind: 'surah', reciter: reciter.name, reciterId: reciter.id, surah: Number(surah), src });
   }, [playTrack, updatePractice]);
-  const practiceTrack = (session) => ({ kind: 'ayah', reciter: session.reciter, reciterId: session.reciterId,
-    surah: session.surah, ayah: session.ayah, src: practiceAudioUrl(session.reciterId, session.surah, session.ayah) });
-  const startPractice = useCallback((settings) => {
-    const session = createPracticeSession(settings);
+
+  const playAyah = useCallback((surah, ayah, reciterId = 'ar.alafasy') => {
+    const src = practiceAudioUrl(reciterId, surah, ayah);
+    if (!src || !audioRef.current) { setAudioError('تعذّر تشغيل هذه الآية.'); return; }
+    updatePractice(null);
+    playTrack({ kind: 'ayah-single', reciter: 'تلاوة الآية', reciterId, surah: Number(surah), ayah: Number(ayah), src });
+  }, [playTrack, updatePractice]);
+
+  const practiceTrack = (session) => ({
+    kind: 'ayah',
+    reciter: session.reciter,
+    reciterId: session.reciterId,
+    surah: session.surah,
+    ayah: session.ayah,
+    src: practiceAudioUrl(session.reciterId, session.surah, session.ayah),
+  });
+
+  const startPractice = useCallback((practiceSettings) => {
+    const session = createPracticeSession(practiceSettings);
     if (!session || !audioRef.current) return false;
     updatePractice(session);
     playTrack(practiceTrack(session));
     return true;
   }, [playTrack, updatePractice]);
+
   const stopPractice = useCallback(() => {
     if (!practiceRef.current) return;
     ++audioRequest.current;
     updatePractice(null);
+    revokeActiveObjectUrl();
     const audio = audioRef.current;
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
     setTrack(null); setAudioPlaying(false); setAudioTime(0); setAudioDuration(0); setAudioError('');
-  }, [updatePractice]);
+  }, [revokeActiveObjectUrl, updatePractice]);
+
   const finishAudio = useCallback(() => {
     const current = practiceRef.current;
     if (!current || current.status !== 'active') { setAudioPlaying(false); return; }
@@ -316,12 +593,14 @@ export function AppProvider({ children }) {
     updatePractice(next);
     if (next.status === 'completed') {
       ++audioRequest.current;
+      revokeActiveObjectUrl();
       setAudioPlaying(false); setTrack(null); setAudioTime(0); setAudioDuration(0);
       audioRef.current?.removeAttribute('src');
       return;
     }
     playTrack(practiceTrack(next));
-  }, [playTrack, updatePractice]);
+  }, [playTrack, revokeActiveObjectUrl, updatePractice]);
+
   const toggleAudio = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !track) return;
@@ -333,6 +612,7 @@ export function AppProvider({ children }) {
       audio.play().catch(() => { if (request === audioRequest.current) failAudio(); });
     } else audio.pause();
   }, [track, failAudio, updatePractice]);
+
   const seekAudio = useCallback((seconds) => {
     if (audioRef.current && Number.isFinite(audioRef.current.duration)) audioRef.current.currentTime = Number(seconds);
   }, []);
@@ -346,15 +626,232 @@ export function AppProvider({ children }) {
     }
   }, [notify]);
 
+  const hydrateAccount = useCallback(async (sessionUser, { preferLocal = false } = {}) => {
+    if (!sessionUser) {
+      hydratedUserRef.current = null;
+      setUser(null);
+      setProfile(null);
+      setSyncStatus('idle');
+      setLastSyncedAt(null);
+      return;
+    }
+    setUser(sessionUser);
+    const fallbackName = String(sessionUser.user_metadata?.display_name || sessionUser.email?.split('@')[0] || '').trim();
+    setProfile((prev) => prev?.id === sessionUser.id ? prev : {
+      id: sessionUser.id,
+      displayName: fallbackName,
+      email: sessionUser.email || '',
+    });
+    if (hydratedUserRef.current === sessionUser.id) return;
+    const isNewSignup = preferLocal || pendingSignupRef.current;
+    pendingSignupRef.current = false;
+    if (!online) {
+      setSyncStatus('offline');
+      return;
+    }
+    hydratedUserRef.current = sessionUser.id;
+    setSyncStatus('syncing');
+    try {
+      if (isNewSignup) {
+        const pushed = await pushCloudSnapshot(sessionUser.id, stateRef.current);
+        setLastSyncedAt(pushed?.updated_at || new Date().toISOString());
+        setSyncStatus('synced');
+        return;
+      }
+      const { profile: remoteProfile, state: remoteState } = await fetchCloudSnapshot(sessionUser.id);
+      if (remoteProfile) {
+        setProfile({
+          id: sessionUser.id,
+          displayName: remoteProfile.display_name || fallbackName,
+          email: remoteProfile.email || sessionUser.email || '',
+        });
+      }
+      if (remoteState) {
+        const merged = mergeUserState({
+          local: stateRef.current,
+          remote: remoteState,
+          chapters,
+          categories: adhkar,
+        });
+        suppressNextPushRef.current = true;
+        setFavorites(merged.favorites);
+        setLastRead(merged.lastRead);
+        setTasbih(merged.tasbih);
+        setDhikrProgress(merged.dhikrProgress);
+        setSettings(merged.settings);
+        if (merged.location) setLocationState(merged.location);
+        setMethodId(merged.methodId);
+        setTheme(merged.theme);
+        const pushed = await pushCloudSnapshot(sessionUser.id, merged);
+        setLastSyncedAt(pushed?.updated_at || new Date().toISOString());
+      } else {
+        const pushed = await pushCloudSnapshot(sessionUser.id, stateRef.current);
+        setLastSyncedAt(pushed?.updated_at || new Date().toISOString());
+      }
+      setSyncStatus('synced');
+    } catch {
+      hydratedUserRef.current = null;
+      setSyncStatus(online ? 'error' : 'offline');
+    }
+  }, [online, setFavorites, setLastRead, setTasbih, setDhikrProgress, setSettings, setMethodId, setTheme]);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        setAuthReady(true);
+        if (data?.session?.user) hydrateAccount(data.session.user);
+      })
+      .catch(() => {
+        if (mounted) setAuthReady(true);
+      });
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setAuthReady(true);
+      hydrateAccount(session?.user || null);
+    });
+    return () => {
+      mounted = false;
+      subscription?.subscription?.unsubscribe?.();
+    };
+  }, [hydrateAccount]);
+
+  useEffect(() => {
+    if (!user?.id || hydratedUserRef.current !== user.id) return undefined;
+    if (suppressNextPushRef.current) {
+      suppressNextPushRef.current = false;
+      return undefined;
+    }
+    if (!online) {
+      setSyncStatus('offline');
+      return undefined;
+    }
+    window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(async () => {
+      setSyncStatus('syncing');
+      try {
+        const pushed = await pushCloudSnapshot(user.id, stateRef.current);
+        setLastSyncedAt(pushed?.updated_at || new Date().toISOString());
+        setSyncStatus('synced');
+      } catch {
+        setSyncStatus('error');
+      }
+    }, 1200);
+    return () => window.clearTimeout(syncTimerRef.current);
+  }, [user?.id, online, favorites, lastRead, tasbih, dhikrProgress, settings, location, methodId, theme]);
+
+  const signInWithEmail = useCallback(async ({ email, password }) => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: String(email || '').trim(),
+        password: String(password || ''),
+      });
+      if (error) return { ok: false, error: translateAuthError(error) };
+      if (data?.user) await hydrateAccount(data.user);
+      notify('مرحبًا بعودتك! تمت مزامنة بياناتك.');
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: translateAuthError(error) };
+    }
+  }, [hydrateAccount, notify]);
+
+  const signUpWithEmail = useCallback(async ({ email, password, displayName }) => {
+    const cleanEmail = String(email || '').trim();
+    const cleanName = String(displayName || '').trim();
+    pendingSignupRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: String(password || ''),
+        options: {
+          data: {
+            display_name: cleanName || cleanEmail.split('@')[0],
+          },
+        },
+      });
+      if (error) {
+        pendingSignupRef.current = false;
+        return { ok: false, error: translateAuthError(error) };
+      }
+      if (data?.session?.user) {
+        await hydrateAccount(data.session.user, { preferLocal: true });
+        notify('تم إنشاء حسابك وحفظ بياناتك بنجاح');
+        return { ok: true, needsConfirmation: false };
+      }
+      pendingSignupRef.current = false;
+      return { ok: true, needsConfirmation: true };
+    } catch (error) {
+      pendingSignupRef.current = false;
+      return { ok: false, error: translateAuthError(error) };
+    }
+  }, [hydrateAccount, notify]);
+
+  const signOutAccount = useCallback(async () => {
+    window.clearTimeout(syncTimerRef.current);
+    try {
+      await supabase.auth.signOut();
+    } catch { /* ignore */ }
+    hydratedUserRef.current = null;
+    setUser(null);
+    setProfile(null);
+    setSyncStatus('idle');
+    setLastSyncedAt(null);
+    notify('تم تسجيل الخروج. بياناتك لا تزال محفوظة محليًا على جهازك.');
+  }, [notify]);
+
+  const updateDisplayName = useCallback(async (displayName) => {
+    if (!user?.id) return { ok: false, error: 'يلزم تسجيل الدخول أولاً.' };
+    try {
+      const updated = await saveProfileDisplayName(user.id, displayName, user.email || '');
+      setProfile({
+        id: user.id,
+        displayName: updated?.display_name || String(displayName || '').trim(),
+        email: updated?.email || user.email || '',
+      });
+      notify('تم تحديث الاسم بنجاح');
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: translateAuthError(error) };
+    }
+  }, [user, notify]);
+
+  const syncNow = useCallback(async () => {
+    if (!user?.id) return false;
+    if (!online) {
+      setSyncStatus('offline');
+      notify('أنت غير متصل بالإنترنت حاليًا');
+      return false;
+    }
+    setSyncStatus('syncing');
+    try {
+      const pushed = await pushCloudSnapshot(user.id, stateRef.current);
+      setLastSyncedAt(pushed?.updated_at || new Date().toISOString());
+      setSyncStatus('synced');
+      notify('تمت مزامنة حسابك بنجاح');
+      return true;
+    } catch {
+      setSyncStatus('error');
+      notify('تعذّر إتمام المزامنة الآن');
+      return false;
+    }
+  }, [user?.id, online, notify]);
+
   const value = {
-    now, hijriDate, location, setLocation, locationBusy, locate, methodId, setMethodId, currentMethod,
+    online, now, hijriDate, location, setLocation, locationBusy, locate, methodId, setMethodId, currentMethod,
     timings, tomorrowTimings, nextPrayer, prayerSource: isLivePrayer ? 'live' : apiPrayer.status === 'loading' ? 'loading' : 'offline',
     favorites, toggleFavorite, isFavorite, lastRead, setLastRead,
     dhikrProgress: progress, incrementDhikr, resetDhikr, tasbih, setTasbih,
     chapters, juzs, adhkar, quran, quranError, ensureQuran, getSurah,
     reciters, reciterStatus, selectedReciterId, setSelectedReciterId, selectedSurah, setSelectedSurah,
-    track, audioPlaying, audioTime, audioDuration, audioError, playSurah, toggleAudio, seekAudio,
+    track, audioPlaying, audioTime, audioDuration, audioError, playSurah, playAyah, toggleAudio, seekAudio,
     practice, startPractice, stopPractice,
+    settings, updateSettings, permissions, requestPermissionsFlow,
+    mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
+    offlineAudio, audioDownloading, downloadSurahAudio, removeOfflineAudioItem, clearOfflineAudio,
+    adhanPlaying, previewAdhan, stopAdhan, activeAlert, dismissAlert,
+    user, profile, authReady, syncStatus, lastSyncedAt,
+    signInWithEmail, signUpWithEmail, signOutAccount, updateDisplayName, syncNow,
     notify, copyText,
   };
 

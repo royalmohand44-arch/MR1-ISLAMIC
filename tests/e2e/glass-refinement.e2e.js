@@ -14,7 +14,7 @@ for (const theme of ['dark', 'light']) {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, blur: style.backdropFilter, radius: style.borderRadius, sheen: getComputedStyle(element, '::before').animationName };
     });
-    expect(glass.background).toBe(theme === 'dark' ? 'rgba(37, 36, 38, 0.88)' : 'rgba(17, 42, 57, 0.72)');
+    expect(glass.background).toBe(theme === 'dark' ? 'rgba(37, 36, 38, 0.88)' : 'rgba(44, 42, 39, 0.78)');
     expect(glass.blur).toContain('blur(');
     expect(glass.radius).toBe('999px');
     expect(glass.sheen).toBe('dock-sheen');
@@ -53,7 +53,7 @@ for (const theme of ['dark', 'light']) {
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name, value }] });
       expect(await page.evaluate(([feature, setting]) => matchMedia(`(${feature}: ${setting})`).matches, [name, value])).toBe(true);
       await expect(dock).toHaveCSS('backdrop-filter', 'none');
-      await expect(dock).toHaveCSS('background-color', theme === 'dark' ? 'rgb(41, 40, 43)' : 'rgb(24, 52, 72)');
+      await expect(dock).toHaveCSS('background-color', theme === 'dark' ? 'rgb(41, 40, 43)' : 'rgb(44, 42, 39)');
     }
     await cdp.detach();
   });
