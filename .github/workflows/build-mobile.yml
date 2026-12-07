@@ -55,36 +55,71 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build Debug & Release APKs
+      - name: Build signed Release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease
+          ./gradlew assembleRelease
 
-      - name: Prepare signed distributable MR1-Islamic.apk
+      - name: Align & sign distributable Release MR1-Islamic.apk (v1 + v2 + v3)
         run: |
+          set -euo pipefail
           mkdir -p android/dist-apk
           BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ] && [ -n "$BUILD_TOOLS_DIR" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > /tmp/release.keystore
-            "$BUILD_TOOLS_DIR/zipalign" -f -p 4 \
-              android/app/build/outputs/apk/release/app-release-unsigned.apk \
-              /tmp/app-release-aligned.apk
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks /tmp/release.keystore \
-              --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
-              --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}" \
-              --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" \
-              --out android/dist-apk/MR1-Islamic.apk \
-              /tmp/app-release-aligned.apk
-            rm -f /tmp/release.keystore /tmp/app-release-aligned.apk
+          if [ -z "$BUILD_TOOLS_DIR" ]; then
+            echo "Android build-tools not found under $ANDROID_HOME" >&2
+            exit 1
+          fi
+
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="/tmp/app-release-aligned.apk"
+          FINAL_APK="android/dist-apk/MR1-Islamic.apk"
+
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > /tmp/mr1-release.keystore
+            KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+            KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+            KEY_PASS="${{ secrets.ANDROID_KEY_PASSWORD }}"
           else
-            cp android/app/build/outputs/apk/debug/app-debug.apk android/dist-apk/MR1-Islamic.apk
+            rm -f /tmp/mr1-release.keystore
+            keytool -genkeypair -noprompt -v \
+              -keystore /tmp/mr1-release.keystore \
+              -alias mr1islamic \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "mr1islamic-release-2026" \
+              -keypass "mr1islamic-release-2026" \
+              -dname "CN=MR1 Islamic, OU=Mobile, O=MR1 Islamic, L=Cairo, S=Cairo, C=EG"
+            KS_PASS="mr1islamic-release-2026"
+            KEY_ALIAS="mr1islamic"
+            KEY_PASS="mr1islamic-release-2026"
           fi
-          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/apksigner" ]; then
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs android/dist-apk/MR1-Islamic.apk
+
+          "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks /tmp/mr1-release.keystore \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+
+          rm -f /tmp/mr1-release.keystore "$ALIGNED_APK"
+
+          echo "=== Verify zipalign ==="
+          "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$FINAL_APK"
+          echo "=== Verify apksigner ==="
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$FINAL_APK"
+          echo "=== Verify aapt2 manifest badging ==="
+          BADGING="$("$BUILD_TOOLS_DIR/aapt2" dump badging "$FINAL_APK")"
+          echo "$BADGING" | head -n 30
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "ERROR: APK must not be debuggable!" >&2
+            exit 1
           fi
-          ls -lh android/dist-apk/MR1-Islamic.apk
+          ls -lh "$FINAL_APK"
 
       - name: Upload Android APK Artifacts
         uses: actions/upload-artifact@v4
@@ -92,8 +127,6 @@ jobs:
           name: mr1-islamic-android-apks
           path: |
             android/dist-apk/MR1-Islamic.apk
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
   ios-build:
