@@ -1,20 +1,26 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, Info, Minus, MoveHorizontal, Pause, Play, Plus } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../store';
 import { mushafPages } from '../data';
-import { juzForPage, mushafPageForVerse, mushafSurahLink } from '../mushaf';
+import { juzForPage, mushafPageForVerse } from '../mushaf';
 import { toArabic } from '../lib';
 import { EmptyState } from '../components/UI';
 import layout from '../content/mushaf-lines.json';
 
-// A cold production load can resolve document.fonts.ready before the browser
-// has discovered a newly mounted page's fonts. Explicitly request both faces
-// used in line measurement, then wait for the rest of the used fonts too.
+const juzNames = [
+  'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+  'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون',
+  'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون',
+];
+
+// Font discovery can finish after a cold page mount. Explicitly load both the
+// reading face and its two-word fallback before measuring the lines again.
 function readyMushafFonts() {
   if (!document.fonts?.load) return Promise.resolve();
   return Promise.all([
-    document.fonts.load('400 16px "Amiri Quran Text"', 'بِسْمِ ٱللَّهِ ۖ'),
+    document.fonts.load('400 16px "QMH Madina"', 'بِسْمِ ٱللَّهِ ۖ'),
+    document.fonts.load('400 16px "Amiri Quran Text"', 'مَجْر۪ىٰهَا تَأْمَ۫نَّا'),
     document.fonts.load('700 12px "Cairo"', '١٢٣٤٥٦٧٨٩'),
   ]).then(() => document.fonts.ready);
 }
@@ -22,11 +28,15 @@ function readyMushafFonts() {
 function VerseMark({ chapter, verse }) {
   return <Link className="mushaf-verse-mark" to={`/quran/${chapter.id}?ayah=${verse}`}
     title={`تفاصيل الآية ${toArabic(verse)} من سورة ${chapter.name}`}
-    aria-label={`افتح الآية ${toArabic(verse)} من سورة ${chapter.name}`}><b aria-hidden="true" data-number={toArabic(verse)}/></Link>;
+    aria-label={`افتح الآية ${toArabic(verse)} من سورة ${chapter.name}`}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2 15.7 3.8 20.2 3.8 20.2 8.3 22.8 12 20.2 15.7 20.2 20.2 15.7 20.2 12 22.8 8.3 20.2 3.8 20.2 3.8 15.7 1.2 12 3.8 8.3 3.8 3.8 8.3 3.8Z"/><path d="M12 3.4 15 5.5 18.5 5.5 18.5 9 20.6 12 18.5 15 18.5 18.5 15 18.5 12 20.6 9 18.5 5.5 18.5 5.5 15 3.4 12 5.5 9 5.5 5.5 9 5.5Z"/></svg>
+    <b aria-hidden="true" data-number={toArabic(verse)}/>
+  </Link>;
 }
 
-// Keep a separated pause sign with its preceding word when an enlarged or
-// unusually long line needs to wrap. The text nodes concatenate verbatim.
+// The two combining signs U+06EA and U+06EB are not in the Madina font. Use
+// the complete Amiri Quran face for those whole words so the original marks
+// stay attached to their letters. Keep spaces and all text nodes verbatim.
 function QuranWords({ text, marker }) {
   const pieces = [];
   const pattern = /(\S+(?:[ \t]+[\u06d6-\u06dc]+)*)([ \t]*)/gu;
@@ -34,11 +44,12 @@ function QuranWords({ text, marker }) {
   let offset = 0;
   matches.forEach((match, index) => {
     if (match.index > offset) pieces.push(text.slice(offset, match.index));
+    const wordClass = /[\u06ea\u06eb]/u.test(match[1]) ? 'mushaf-word mushaf-word-fallback' : 'mushaf-word';
     const isLast = index === matches.length - 1;
     if (marker && isLast) {
-      pieces.push(<span className="mushaf-word-end" key={match.index}><span className="mushaf-word">{match[1]}</span>{match[2]}{marker}</span>);
+      pieces.push(<span className="mushaf-word-end" key={match.index}><span className={wordClass}>{match[1]}</span>{match[2]}{marker}</span>);
     } else {
-      pieces.push(<React.Fragment key={match.index}><span className="mushaf-word">{match[1]}</span>{match[2]}</React.Fragment>);
+      pieces.push(<React.Fragment key={match.index}><span className={wordClass}>{match[1]}</span>{match[2]}</React.Fragment>);
     }
     offset = match.index + match[0].length;
   });
@@ -47,11 +58,11 @@ function QuranWords({ text, marker }) {
   return pieces;
 }
 
-function PageLine({ entries, width, quran, chapters, selectedSurah }) {
+function PageLine({ entries, width, quran, chapters, selectedSurah, repeatedHeading = false }) {
   const first = entries[0];
   if (first[0] === 'h') {
     const chapter = chapters[first[1] - 1];
-    return <div className="mushaf-line mushaf-heading-line"><h2 id={`mushaf-surah-${chapter.id}`} className={`mushaf-surah-heading ${selectedSurah === chapter.id ? 'mushaf-heading-selected' : ''}`}><span aria-hidden="true">۞</span><strong>سُورَةُ {chapter.name}</strong><span aria-hidden="true">۞</span></h2></div>;
+    return <div className="mushaf-line mushaf-heading-line"><h2 id={`mushaf-surah-${chapter.id}`} data-repeated-heading={repeatedHeading || undefined} className={`mushaf-surah-heading ${selectedSurah === chapter.id ? 'mushaf-heading-selected' : ''}`}><span aria-hidden="true">۞</span><strong>سُورَةُ {chapter.name}</strong><span aria-hidden="true">۞</span></h2></div>;
   }
   if (first[0] === 'b') {
     const verse = quran[String(first[1])][0];
@@ -65,38 +76,48 @@ function PageLine({ entries, width, quran, chapters, selectedSurah }) {
   })}</span></div>;
 }
 
+function PageOrnament({ page }) {
+  return <span className="mushaf-page-ornament" aria-hidden="true">
+    <svg viewBox="0 0 64 28" aria-hidden="true"><path d="M8 14C8 7 18 3 32 3s24 4 24 11-10 11-24 11S8 21 8 14Z"/><path d="M12 14c0-5.2 8.2-8.5 20-8.5S52 8.8 52 14s-8.2 8.5-20 8.5S12 19.2 12 14Z"/><path d="M7 8 3 14l4 6m50-12 4 6-4 6M3 10 1 14l2 4m58-8 2 4-2 4"/></svg>
+    <b aria-hidden="true">{toArabic(page)}</b>
+  </span>;
+}
+
 export default function Mushaf() {
   const { page: pageParam } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { chapters, quran, quranError, ensureQuran, lastRead, setLastRead, track, audioPlaying, toggleAudio } = useApp();
+  const { chapters, quran, quranError, ensureQuran, lastRead, setLastRead } = useApp();
   const page = pageParam === undefined ? mushafPageForVerse(lastRead?.surah || 1, lastRead?.ayah || 1) : Number(pageParam);
   const valid = Number.isInteger(page) && page >= 1 && page <= mushafPages.length && (pageParam === undefined || /^\d+$/.test(pageParam));
-  const [pageInput, setPageInput] = useState(String(valid ? page : 1));
-  const [zoom, setZoom] = useState(1);
-  const [inputError, setInputError] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [turnDirection, setTurnDirection] = useState('next');
   const pointer = useRef(null);
+  const suppressClick = useRef(false);
   const paperRef = useRef(null);
   const workspaceRef = useRef(null);
+  const spacerRef = useRef(null);
   const requestedSurah = Number(searchParams.get('surah'));
-  const hasRequestedAyah = searchParams.has('ayah');
-  const requestedAyah = hasRequestedAyah ? Number(searchParams.get('ayah')) : 1;
+  const requestedAyah = searchParams.has('ayah') ? Number(searchParams.get('ayah')) : 1;
   const selectedChapter = chapters.find((chapter) => chapter.id === requestedSurah);
-  const selectedOnPage = valid && selectedChapter && Number.isInteger(requestedAyah) && requestedAyah >= 1
-    && requestedAyah <= selectedChapter.total_verses && mushafPageForVerse(requestedSurah, requestedAyah) === page;
+  const selectedOnPage = !!(valid && selectedChapter && Number.isInteger(requestedAyah) && requestedAyah >= 1
+    && requestedAyah <= selectedChapter.total_verses && mushafPageForVerse(requestedSurah, requestedAyah) === page);
   // The bare /mushaf route resumes the saved verse as well as its page.
   const resumeChapter = pageParam === undefined ? chapters.find((item) => item.id === lastRead?.surah) : null;
   const resumeAyah = Number(lastRead?.ayah);
-  const canResume = resumeChapter && Number.isInteger(resumeAyah) && resumeAyah >= 1
-    && resumeAyah <= resumeChapter.total_verses && mushafPageForVerse(resumeChapter.id, resumeAyah) === page;
+  const canResume = !!(resumeChapter && Number.isInteger(resumeAyah) && resumeAyah >= 1
+    && resumeAyah <= resumeChapter.total_verses && mushafPageForVerse(resumeChapter.id, resumeAyah) === page);
   const focusedSurah = selectedOnPage ? requestedSurah : canResume ? resumeChapter.id : null;
   const focusedAyah = selectedOnPage ? requestedAyah : canResume ? resumeAyah : null;
-  const focusVerse = focusedAyah > 1 && (hasRequestedAyah || canResume);
+  const focusVerse = focusedAyah > 1;
+  const lines = valid ? layout.pages[page - 1].map((entries, index) => ({ entries, width: layout.widths[page - 1][index] })).filter(({ entries }) => entries.length) : [];
+  // In some printed pages a surah heading is the last line of the preceding
+  // page, while its basmala and first verse are on this page. Repeat only that
+  // heading on a focused entry; never move, duplicate or change Quran text.
+  const repeatedHeading = !!(focusedSurah && focusedAyah === 1
+    && !lines.some(({ entries }) => entries[0][0] === 'h' && entries[0][1] === focusedSurah)
+    && layout.pages[page - 2]?.some((entries) => entries[0]?.[0] === 'h' && entries[0][1] === focusedSurah));
 
   useEffect(() => { ensureQuran().catch(() => {}); }, [ensureQuran]);
-  useEffect(() => { if (valid) { setPageInput(String(page)); setInputError(false); } }, [page, valid]);
   useEffect(() => {
     if (!valid) return;
     const first = mushafPages[page - 1];
@@ -105,15 +126,16 @@ export default function Mushaf() {
         if (previous?.surah === requestedSurah && previous?.ayah === requestedAyah) return previous;
         return { surah: requestedSurah, ayah: requestedAyah };
       }
-      if (previous && mushafPageForVerse(previous.surah, previous.ayah) === page) return previous;
+      const oldChapter = chapters.find((item) => item.id === previous?.surah);
+      if (oldChapter && Number.isInteger(previous?.ayah) && previous.ayah >= 1 && previous.ayah <= oldChapter.total_verses
+        && mushafPageForVerse(previous.surah, previous.ayah) === page) return previous;
       return { surah: first.sura, ayah: first.aya };
     });
-  }, [page, valid, requestedSurah, requestedAyah, selectedOnPage, setLastRead]);
+  }, [chapters, page, valid, requestedSurah, requestedAyah, selectedOnPage, setLastRead]);
 
   const turnPage = useCallback((direction) => {
     const target = page + direction;
     if (!valid || target < 1 || target > mushafPages.length) return;
-    setTurnDirection(direction > 0 ? 'next' : 'previous');
     navigate(`/mushaf/${target}`);
   }, [page, valid, navigate]);
 
@@ -123,28 +145,43 @@ export default function Mushaf() {
         || /^(INPUT|SELECT|TEXTAREA)$/u.test(event.target?.tagName || '') || event.target?.isContentEditable) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); turnPage(1); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); turnPage(-1); }
+      if (event.key === 'Escape') { event.preventDefault(); navigate('/quran'); }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [turnPage]);
+  }, [turnPage, navigate]);
 
-  // Each stored boundary is a real word boundary. Fit a line horizontally only
-  // when the screen/font needs it; never clip, hide or rewrite Quranic text.
+  // Each boundary is a real word boundary. Fit a line horizontally only when
+  // needed; wrap rather than squeezing it so far that it becomes unreadable.
   useLayoutEffect(() => {
     const paper = paperRef.current;
     if (!paper || !quran || !valid) return undefined;
     let active = true;
     const fit = () => {
       if (!active) return;
-      paper.querySelectorAll('.mushaf-text-line').forEach((line) => {
+      const lines = [...paper.querySelectorAll('.mushaf-text-line')];
+      paper.style.setProperty('--page-font-fit', '1');
+      lines.forEach((line) => {
+        line.classList.remove('mushaf-wrap-line');
+        line.querySelector('.mushaf-line-content')?.style.setProperty('--line-fit', '1');
+      });
+      // A few long printed lines need only a small page-wide reduction to fit.
+      // Prefer that to an extra visual line, while keeping a legible minimum;
+      // unusually large type still wraps and can be scrolled instead.
+      const scaleFor = (line) => {
+        const content = line.querySelector('.mushaf-line-content');
+        return line.clientWidth && content?.scrollWidth ? Math.min(1, line.clientWidth / content.scrollWidth) : 1;
+      };
+      const tightest = Math.min(1, ...lines.map(scaleFor));
+      const baseFont = lines.length ? parseFloat(getComputedStyle(lines[0]).fontSize) : 0;
+      if (tightest < 0.72 && baseFont) {
+        const pageFit = Math.min(1, Math.max(0.85, 18 / baseFont, tightest / 0.74));
+        paper.style.setProperty('--page-font-fit', String(pageFit));
+      }
+      lines.forEach((line) => {
         const content = line.querySelector('.mushaf-line-content');
         if (!content) return;
-        line.classList.remove('mushaf-wrap-line');
-        content.style.setProperty('--line-fit', '1');
-        if (zoom > 1) return; // enlarged type reflows instead of being squeezed smaller
-        const width = line.clientWidth;
-        const natural = content.scrollWidth;
-        const scale = width && natural ? Math.min(1, width / natural) : 1;
+        const scale = scaleFor(line);
         if (scale < 0.72) line.classList.add('mushaf-wrap-line');
         else content.style.setProperty('--line-fit', String(scale));
       });
@@ -155,82 +192,118 @@ export default function Mushaf() {
     window.addEventListener('resize', fit);
     readyMushafFonts().then(fit, fit);
     return () => { active = false; observer?.disconnect(); window.removeEventListener('resize', fit); };
-  }, [page, quran, valid, zoom]);
+  }, [page, quran, valid, repeatedHeading]);
 
-  // Page turns start at the top. A selected or resumed verse, however, should
-  // remain visible even when the paper needs to scroll on a small screen.
-  // Recheck once after the font is ready, without overriding a user's scroll.
+  // A chosen surah can start halfway down a page that otherwise fits on the
+  // screen. Give the scrollport just enough trailing space to align its heading
+  // below the quiet sticky labels. Earlier lines remain available by scrolling
+  // up. Reposition after font/viewport changes only until the user scrolls.
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     const paper = paperRef.current;
-    if (!workspace || !paper || !quran || !valid) return undefined;
+    const spacer = spacerRef.current;
+    if (!workspace || !paper || !spacer || !quran || !valid) return undefined;
+    let active = true;
+    let userMoved = false;
+    let frame = 0;
     const position = () => {
+      spacer.style.height = '0px';
       workspace.scrollTop = 0;
-      if (!focusedSurah || workspace.scrollHeight <= workspace.clientHeight) return;
-      const heading = paper.querySelector(`#mushaf-surah-${focusedSurah}`);
-      const verse = paper.querySelector(`[data-verse="${focusedSurah}:${focusedAyah}"]`);
-      const target = focusVerse ? verse : heading || verse;
-      if (target) {
-        const distance = target.getBoundingClientRect().top - workspace.getBoundingClientRect().top - 18;
-        workspace.scrollTop = Math.max(0, distance);
+      if (focusedSurah) {
+        const header = paper.querySelector('.mushaf-paper-header');
+        const heading = paper.querySelector(`#mushaf-surah-${focusedSurah}`);
+        const verse = paper.querySelector(`[data-verse="${focusedSurah}:${focusedAyah}"]`);
+        const target = focusVerse ? verse : heading || verse;
+        const line = target?.closest('.mushaf-line');
+        if (header && line) {
+          // Align a selected surah heading with the header edge so remnants of
+          // the preceding line do not peek out above it. Verse text needs a
+          // little breathing room for its taller Arabic glyphs.
+          const inset = focusVerse || !heading ? 10 : 0;
+          const distance = () => Math.max(0, line.getBoundingClientRect().top - header.getBoundingClientRect().bottom - inset);
+          let extra = 0;
+          // The body may release some of its flexible height as the spacer
+          // grows, so recalculate the remaining scroll distance after layout.
+          for (let attempt = 0; attempt < 4; attempt += 1) {
+            const deficit = distance() - Math.max(0, workspace.scrollHeight - workspace.clientHeight);
+            if (deficit <= 0) break;
+            extra += Math.ceil(deficit) + 2;
+            spacer.style.height = `${extra}px`;
+          }
+          workspace.scrollTop = distance();
+        }
       }
     };
+    // Font loading may itself clamp scrollTop as wrapped lines become shorter;
+    // that is not a user scroll. Track input, not programmatic scroll events.
+    const onUserInput = () => { userMoved = true; };
+    const schedulePosition = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => { if (active && !userMoved) position(); });
+    };
     position();
-    const initialScroll = workspace.scrollTop;
-    let active = true;
+    const observer = focusedSurah && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePosition) : null;
     if (focusedSurah) {
-      const reposition = () => { if (active && workspace.scrollTop === initialScroll) position(); };
-      readyMushafFonts().then(reposition, reposition);
+      // Fitting may wrap a line above the target after the first layout.
+      observer?.observe(paper.querySelector('.mushaf-page-body'));
+      workspace.addEventListener('pointerdown', onUserInput, { passive: true });
+      workspace.addEventListener('wheel', onUserInput, { passive: true });
+      window.addEventListener('keydown', onUserInput);
+      readyMushafFonts().then(schedulePosition, schedulePosition);
+      window.addEventListener('resize', schedulePosition);
     }
-    return () => { active = false; };
-  }, [page, quran, valid, focusedSurah, focusedAyah, focusVerse]);
+    return () => {
+      active = false;
+      observer?.disconnect();
+      window.cancelAnimationFrame(frame);
+      workspace.removeEventListener('pointerdown', onUserInput);
+      workspace.removeEventListener('wheel', onUserInput);
+      window.removeEventListener('keydown', onUserInput);
+      window.removeEventListener('resize', schedulePosition);
+    };
+  }, [page, quran, valid, focusedSurah, focusedAyah, focusVerse, repeatedHeading]);
 
   const onPointerDown = (event) => {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)
-      || event.target.closest('a, button, input, select, textarea, summary')) return;
+    // Mouse users can select/copy text normally and use the page edges or keys.
+    if (!event.isPrimary || event.pointerType === 'mouse'
+      || event.target.closest('button, input, select, textarea, summary')) return;
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture can be unavailable */ }
+    // Preserve a normal tap on a verse link, but allow a swipe that starts on it.
+    // Touch pointers are implicitly captured by their original target.
+    if (!event.target.closest('a')) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture can be unavailable */ }
+    }
   };
   const onPointerMove = (event) => {
     const start = pointer.current;
     if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-      start.horizontal = true;
-      event.currentTarget.style.setProperty('--page-drag', `${Math.max(-18, Math.min(18, dx * 0.08))}px`);
-      event.currentTarget.classList.add('mushaf-dragging');
-    }
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) start.horizontal = true;
   };
   const onPointerEnd = (event, cancelled = false) => {
     const start = pointer.current;
     if (!start || start.id !== event.pointerId) return;
     pointer.current = null;
-    event.currentTarget.style.removeProperty('--page-drag');
-    event.currentTarget.classList.remove('mushaf-dragging');
     if (cancelled) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     const threshold = Math.max(55, Math.min(90, event.currentTarget.clientWidth * 0.15));
     if (start.horizontal && Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.25) {
       event.preventDefault();
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
       // In a right-to-left mushaf, a swipe to the right reveals the next page.
       turnPage(dx > 0 ? 1 : -1);
     }
   };
-
-  const goToPage = (event) => {
+  const onClickCapture = (event) => {
+    if (!suppressClick.current) return;
+    suppressClick.current = false;
     event.preventDefault();
-    const digits = pageInput.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-      .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
-    const value = Number(digits);
-    if (!Number.isInteger(value) || value < 1 || value > mushafPages.length || !/^\d+$/.test(digits)) {
-      setInputError(true);
-      return;
-    }
-    setTurnDirection(value >= page ? 'next' : 'previous');
-    navigate(`/mushaf/${value}`);
+    event.stopPropagation();
   };
+
   const retry = async () => {
     setRetrying(true);
     try { await ensureQuran(); } catch { /* retry message remains visible */ } finally { setRetrying(false); }
@@ -238,41 +311,21 @@ export default function Mushaf() {
 
   if (!valid) return <div className="mushaf-invalid"><EmptyState icon={BookOpen} title="هذه الصفحة غير موجودة" description="اختر صفحة بين ١ و٦٠٤."><Link className="button button-primary" to="/mushaf/1">العودة لبداية المصحف</Link><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div>;
   const first = mushafPages[page - 1];
-  const chapter = selectedOnPage ? selectedChapter : canResume ? resumeChapter : chapters[first.sura - 1];
-  const lines = layout.pages[page - 1].map((entries, index) => ({ entries, width: layout.widths[page - 1][index] })).filter(({ entries }) => entries.length);
+  const chapter = focusedSurah ? chapters[focusedSurah - 1] : chapters[first.sura - 1];
   return <div className="immersive-reader">
-    <header className="mushaf-topbar">
-      <Link className="mushaf-exit" to="/quran" aria-label="العودة إلى فهرس السور"><ChevronRight size={20}/><span>فهرس السور</span></Link>
-      <div className="mushaf-current"><span>الْمُصْحَفُ الشَّرِيف</span><label><span className="sr-only">الانتقال إلى سورة في المصحف</span><select aria-label="الانتقال إلى سورة في المصحف" value={chapter.id} onChange={(event) => {
-        const surah = Number(event.target.value);
-        setTurnDirection(mushafPageForVerse(surah, 1) >= page ? 'next' : 'previous');
-        navigate(mushafSurahLink(surah));
-      }}>{chapters.map((item) => <option key={item.id} value={item.id}>سورة {item.name}</option>)}</select></label></div>
-      <div className="mushaf-top-actions">
-        {track && <button type="button" onClick={toggleAudio} aria-label={audioPlaying ? 'إيقاف التلاوة مؤقتًا' : 'تشغيل التلاوة'} title={audioPlaying ? 'إيقاف التلاوة مؤقتًا' : 'تشغيل التلاوة'}>{audioPlaying ? <Pause size={17}/> : <Play size={17}/>}</button>}
-        <div className="mushaf-size-control" aria-label="حجم خط المصحف"><button type="button" onClick={() => setZoom((size) => Math.max(0.85, Math.round((size - 0.1) * 100) / 100))} disabled={zoom <= 0.85} aria-label="تصغير خط المصحف" title="تصغير الخط"><Minus size={16}/></button><span aria-hidden="true">ع</span><button type="button" onClick={() => setZoom((size) => Math.min(1.35, Math.round((size + 0.1) * 100) / 100))} disabled={zoom >= 1.35} aria-label="تكبير خط المصحف" title="تكبير الخط"><Plus size={16}/></button></div>
-        <details className="mushaf-about"><summary aria-label="معلومات المصحف" title="معلومات المصحف"><Info size={18}/></summary><div className="mushaf-about-panel"><strong>قراءة هادئة، صفحةً صفحة</strong><p>اسحب إلى اليمين للصفحة التالية، وإلى اليسار للسابقة. ويمكنك استخدام الأسهم أو أزرار التنقل.</p><p>اضغط رقم أي آية لفتح التفسير والنسخ والحفظ. قد يتطلب تكبير الخط أو التفاف سطر طويل تمرير الصفحة.</p><p>النص العثماني من <a href="https://tanzil.net" target="_blank" rel="noreferrer">مشروع تنزيل</a>، وتوزيع الكلمات مستمد من إصدار المدينة ١٤٠٥هـ عبر <a href="https://github.com/tarekeldeeb/quran-madina-html" target="_blank" rel="noreferrer">Quran Madina HTML</a>. الخط والتنسيق ليسا صورة مطابقة للمصحف المطبوع.</p><a href="/licenses/MUSHAF-LAYOUT-SOURCE.txt" target="_blank" rel="noreferrer">المصادر والتراخيص</a></div></details>
-      </div>
-    </header>
-    <div className="mushaf-progress" aria-hidden="true"><span style={{ width: `${page / mushafPages.length * 100}%` }}/></div>
+    <p className="sr-only" id="mushaf-instructions">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم مفاتيح الأسهم. اضغط اسم السورة للعودة إلى الفهرس، ورقم الآية لتفاصيلها.</p>
+    <nav className="mushaf-screen-navigation" aria-label="التنقل بين صفحات المصحف">
+      <button type="button" className="mushaf-page-turn mushaf-page-previous" onClick={() => turnPage(-1)} disabled={page === 1} aria-label="الصفحة السابقة" title="الصفحة السابقة"><ChevronRight size={22} aria-hidden="true"/></button>
+      <button type="button" className="mushaf-page-turn mushaf-page-next" onClick={() => turnPage(1)} disabled={page === mushafPages.length} aria-label="الصفحة التالية" title="الصفحة التالية"><ChevronLeft size={22} aria-hidden="true"/></button>
+    </nav>
     <div className="mushaf-workspace" ref={workspaceRef}>
-      {!quran && (quranError && !retrying ? <div className="mushaf-load-state"><EmptyState icon={BookOpen} title="تعذّر تحميل المصحف" description="حاول تحميل صفحات القرآن مرة أخرى."><button className="button button-primary" onClick={retry}>إعادة المحاولة</button></EmptyState></div> : <div className="mushaf-loading" role="status">جارٍ تجهيز صفحة المصحف...</div>)}
-      {quran && <article key={page} ref={paperRef} className={`mushaf-paper ${page <= 2 ? 'mushaf-opening' : ''} ${zoom > 1 ? 'mushaf-enlarged' : ''} mushaf-turn-${turnDirection}`} style={{ '--mushaf-zoom': zoom }} data-page={page} aria-label={`صفحة المصحف ${toArabic(page)}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerEnd(event)} onPointerCancel={(event) => onPointerEnd(event, true)}>
-        <div className="mushaf-frame">
-          <div className="mushaf-paper-header"><span>الجزء {toArabic(juzForPage(page))}</span><span className="mushaf-paper-symbol" aria-hidden="true">✦</span><span>سورة {chapters[first.sura - 1].name}</span></div>
-          <div className="mushaf-page-body">{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} key={index}/>)}</div>
-          <div className="mushaf-paper-footer"><span aria-hidden="true">✧</span><strong>{toArabic(page)}</strong><span aria-hidden="true">✧</span></div>
-        </div>
+      {!quran && (quranError && !retrying ? <div className="mushaf-load-state"><EmptyState icon={BookOpen} title="تعذّر تحميل المصحف" description="حاول تحميل صفحات القرآن مرة أخرى."><button className="button button-primary" onClick={retry}>إعادة المحاولة</button><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div> : <div className="mushaf-loading" role="status">جارٍ تجهيز صفحة المصحف...</div>)}
+      {quran && <article key={page} ref={paperRef} className={`mushaf-paper ${page <= 2 ? 'mushaf-opening' : ''} ${repeatedHeading ? 'mushaf-repeated-heading' : ''}`} style={{ '--line-count': lines.length + (repeatedHeading ? 1 : 0) }} data-page={page} aria-label={`صفحة المصحف ${toArabic(page)}`} aria-describedby="mushaf-instructions" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerEnd(event)} onPointerCancel={(event) => onPointerEnd(event, true)} onClickCapture={onClickCapture}>
+        <header className="mushaf-paper-header"><span>الجزء {juzNames[juzForPage(page) - 1]}</span><Link to="/quran" className="mushaf-surah-label" aria-label="العودة إلى فهرس السور" title="العودة إلى فهرس السور">{chapter.name}</Link></header>
+        <div className="mushaf-page-body">{repeatedHeading && <PageLine entries={[[ 'h', focusedSurah ]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} repeatedHeading/>}{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} key={index}/>)}</div>
+        <div className="mushaf-focus-spacer" ref={spacerRef} aria-hidden="true"/>
+        <footer className="mushaf-paper-footer"><PageOrnament page={page}/></footer>
       </article>}
-    </div>
-    <div className="mushaf-bottom">
-      <p className="mushaf-swipe-hint"><MoveHorizontal size={15} aria-hidden="true"/> اسحب لتقليب الصفحات</p>
-      <nav className="mushaf-pagination" aria-label="التنقل بين صفحات المصحف">
-        <button type="button" onClick={() => turnPage(-1)} disabled={page === 1} aria-label="الصفحة السابقة"><ChevronRight size={18}/><span>السابقة</span></button>
-        <form onSubmit={goToPage}><label htmlFor="page-number">صفحة</label><input id="page-number" type="text" inputMode="numeric" value={pageInput} aria-invalid={inputError} aria-describedby={inputError ? 'page-input-error' : undefined} onChange={(event) => { setPageInput(event.target.value); setInputError(false); }}/><span>من ٦٠٤</span><button type="submit">انتقل</button></form>
-        <button type="button" onClick={() => turnPage(1)} disabled={page === mushafPages.length} aria-label="الصفحة التالية"><span>التالية</span><ChevronLeft size={18}/></button>
-      </nav>
-      {inputError && <p className="mushaf-input-error" id="page-input-error" role="alert">أدخل رقم صفحة صحيحًا من ١ إلى ٦٠٤.</p>}
     </div>
     <div className="sr-only" role="status" aria-live="polite">صفحة {toArabic(page)} من ٦٠٤، سورة {chapter.name}</div>
   </div>;

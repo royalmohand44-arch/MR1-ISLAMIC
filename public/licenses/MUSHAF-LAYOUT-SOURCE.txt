@@ -26,8 +26,11 @@ https://github.com/royalmohand44-arch/MR1-ISLAMIC
 https://github.com/royalmohand44-arch/MR1-ISLAMIC/tree/arena/feac71e8-mr1-islamic
 To regenerate, unpack quran-madina-html@2.2.2 and run:
 node scripts/build-mushaf-layout.mjs <unpacked-package>/assets/db/v2/Madina-1405H
-The visual design and Amiri Quran font differ from the printed edition; this
-is not a scanned or pixel-identical printed mushaf.
+The dark visual design and QMH New Madina font differ from the printed edition;
+this is not a scanned or pixel-identical printed mushaf. QMH New Madina is a
+modified DigitalKhatt font by Amine Anane, sponsored by Tarteel, distributed
+with quran-madina-html under SIL OFL 1.1. See QMH-MADINA-OFL.txt. The two
+Quranic signs absent from that font are shown with the Amiri Quran fallback.
 
 Upstream package tarball SHA-256:
 a3cb8369387c460bf2ad7c2666704574d99869870dde264956a9bf71a9edb198

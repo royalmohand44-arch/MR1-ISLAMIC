@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { chapters, mushafPages } from '../data';
-import { juzForPage, mushafPageForVerse, mushafPageGroups, splitOpeningBasmala } from '../mushaf';
+import { juzForPage, mushafPageForVerse, mushafPageGroups, mushafSurahLink, splitOpeningBasmala } from '../mushaf';
 import { parseTanzilText, TANZIL_TEXT_SHA256, verifyTanzilText } from '../quranText';
 import { calmHearts, easeAfterHardship } from '../quotes';
 import layout from '../content/mushaf-lines.json';
@@ -89,6 +89,21 @@ describe('the Uthmani mushaf reader', () => {
     // the page containing its first verse, not a different verse or page.
     expect(layout.pages[206].at(-1)).toEqual([['h', 10]]);
     expect(mushafPageForVerse(10, 1)).toBe(208);
+  });
+
+  it('links every surah to its first verse, even when the printed heading is on the preceding page', () => {
+    let precedingHeadings = 0;
+    for (const chapter of chapters) {
+      const page = mushafPageForVerse(chapter.id, 1);
+      expect(mushafSurahLink(chapter.id)).toBe(`/mushaf/${page}?surah=${chapter.id}`);
+      const hasHeading = (index) => layout.pages[index]?.some((line) => line[0]?.[0] === 'h' && line[0][1] === chapter.id);
+      if (!hasHeading(page - 1)) {
+        precedingHeadings += 1;
+        expect(hasHeading(page - 2), `surah ${chapter.id}`).toBe(true);
+      }
+      expect(layout.pages[page - 1].some((line) => line.some((entry) => entry[0] === 'v' && entry[1] === chapter.id && entry[2] === 1))).toBe(true);
+    }
+    expect(precedingHeadings).toBe(21);
   });
 
   it('preserves the supplied Tanzil source, detects corruption and rejects incomplete records', async () => {

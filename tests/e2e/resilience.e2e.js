@@ -146,9 +146,10 @@ test('all main routes fit widths from 320 to 1440 without uncaught errors', asyn
       expect(dimensions.scroll, `${route} at ${width}px`).toBeLessThanOrEqual(dimensions.width);
       if (route.startsWith('/mushaf')) {
         await expect(page.locator('.bottom-nav-wrap')).toHaveCount(0);
-        const nav = await page.locator('.mushaf-pagination').boundingBox();
-        expect(nav.x, `${route} navigation at ${width}px`).toBeGreaterThanOrEqual(0);
-        expect(nav.x + nav.width, `${route} navigation at ${width}px`).toBeLessThanOrEqual(width + 1);
+        const paper = await page.locator('.mushaf-paper').boundingBox();
+        expect(paper.x, `${route} reading surface at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(paper.x + paper.width, `${route} reading surface at ${width}px`).toBeLessThanOrEqual(width + 1);
+        await expect(page.locator('.mushaf-pagination, .mushaf-topbar, #page-number')).toHaveCount(0);
       } else {
         const dock = await page.locator('.bottom-nav-wrap').boundingBox();
         expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);

@@ -21,6 +21,7 @@ test('all 604 rendered pages preserve every verse and fit on a phone', async ({ 
   const markers = {};
   const overflow = [];
   const overlap = [];
+  const scrolling = [];
   let headings = 0;
   let basmalas = 0;
   for (let number = 1; number <= 604; number += 1) {
@@ -36,6 +37,7 @@ test('all 604 rendered pages preserve every verse and fit on a phone', async ({ 
           element.dataset.verse || `${element.dataset.basmalaSurah}:1`, element.textContent,
         ]),
         markers: [...document.querySelectorAll('.mushaf-verse-mark')].map((element) => element.getAttribute('href')),
+        needsScroll: document.querySelector('.mushaf-workspace').scrollHeight > document.querySelector('.mushaf-workspace').clientHeight + 1,
         lines: lines.map((line) => {
           const rect = line.getBoundingClientRect();
           const bad = [...line.querySelectorAll('.mushaf-word, .mushaf-verse-mark')].some((word) => {
@@ -48,6 +50,7 @@ test('all 604 rendered pages preserve every verse and fit on a phone', async ({ 
     });
     headings += data.headings;
     basmalas += data.basmalas;
+    if (data.needsScroll) scrolling.push(number);
     for (const [key, text] of data.fragments) fragments[key] = (fragments[key] || '') + text;
     for (const href of data.markers) {
       const match = href.match(/quran\/(\d+)\?ayah=(\d+)/);
@@ -72,5 +75,6 @@ test('all 604 rendered pages preserve every verse and fit on a phone', async ({ 
   expect(mismatches).toEqual([]);
   expect(overflow).toEqual([]);
   expect(overlap).toEqual([]);
+  expect(scrolling).toEqual([]);
   expect(errors).toEqual([]);
 });

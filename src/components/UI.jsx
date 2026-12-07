@@ -103,7 +103,7 @@ export function Footer() {
       </a>
     </div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✳</span> صُنع ليكون الخير أقرب إليك</span>
-      <div className="footer-legal">النص القرآني © 2007–2026 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · فهرس السور والصفحات: <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a> · <a href="/licenses/MUSHAF-LAYOUT-SOURCE.txt" target="_blank" rel="noreferrer">مصدر تخطيط المصحف</a></div>
+      <div className="footer-legal">النص القرآني © 2007–2026 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="/licenses/PROJECT-NOTICES.txt" target="_blank" rel="noreferrer">الحقوق والتراخيص</a></div>
     </div>
   </footer>;
 }

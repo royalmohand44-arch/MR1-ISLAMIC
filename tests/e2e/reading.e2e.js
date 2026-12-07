@@ -33,36 +33,27 @@ test('surah, juz and unvocalized verse searches, plus favorites', async ({ page 
   await expect(page.getByText('لا توجد آيات مطابقة')).toBeVisible();
 });
 
-test('mushaf page navigation, exact Uthmani text, bookmarks and number validation', async ({ page }) => {
+test('mushaf reading preserves the exact text, supports page keys and opens verse tools', async ({ page }) => {
   await page.goto('/#/mushaf/1');
   await expect(page.locator('.mushaf-paper')).toBeVisible();
   await expect(page.locator('.mushaf-verse-mark')).toHaveCount(7);
   await expect(page.locator('[data-verse="1:1"]')).toHaveText(quran['1'][0].text);
   await expect(page.getByLabel('الصفحة السابقة')).toBeDisabled();
-  await page.getByLabel('الصفحة التالية').click();
+  await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-verse="2:1"]')).toBeVisible();
   const basmala = await page.locator('.mushaf-basmala').first().textContent();
   const rest = await page.locator('[data-verse="2:1"]').textContent();
   expect(basmala + rest).toBe(quran['2'][0].text);
-  const before = await page.locator('.mushaf-text-line').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  await page.getByLabel('تكبير خط المصحف').click();
-  const after = await page.locator('.mushaf-text-line').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(after).toBeGreaterThan(before);
+  await expect(page.locator('#page-number, .mushaf-bottom, .mushaf-topbar')).toHaveCount(0);
 
-  await page.locator('#page-number').fill('٦٠٤');
-  await page.getByRole('button', { name: 'انتقل', exact: true }).click();
-  await expect(page.locator('[data-verse="114:6"]')).toBeVisible();
-  await expect(page.locator('.mushaf-surah-heading')).toHaveCount(3);
+  await page.goto('/#/mushaf/604?surah=114');
+  await expect(page.locator('#mushaf-surah-114')).toBeInViewport();
+  await expect(page.locator('[data-verse="114:1"]').first()).toBeInViewport();
   await expect(page.getByLabel('الصفحة التالية')).toBeDisabled();
-  await page.locator('#page-number').fill('۶۰۵');
-  await page.getByRole('button', { name: 'انتقل', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.locator('#page-number')).toHaveAttribute('aria-invalid', 'true');
-  await page.getByLabel('الانتقال إلى سورة في المصحف').selectOption('114');
   await expect.poll(() => lastRead(page)).toEqual({ surah: 114, ayah: 1 });
   await page.reload();
-  await expect(page.locator('[data-verse="114:1"]')).toBeVisible();
-  await expect(page.getByLabel('الانتقال إلى سورة في المصحف')).toHaveValue('114');
+  await expect(page.locator('[data-verse="114:1"]').first()).toBeInViewport();
+  await expect(page.locator('.mushaf-surah-label')).toHaveText('الناس');
   await page.getByRole('link', { name: 'افتح الآية ١ من سورة الناس' }).click();
   await expect(page.locator('.ayah-card')).toHaveCount(6);
   await page.goto('/#/mushaf/0');
