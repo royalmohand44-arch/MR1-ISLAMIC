@@ -2,9 +2,10 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Pause, Play, Repeat2, Search, Sparkles,
+  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Sparkles, Sun,
 } from 'lucide-react';
 import { useApp } from '../store';
+import { useTheme } from '../theme';
 import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
 import { mushafSurahLink } from '../mushaf';
 
@@ -76,6 +77,14 @@ function GlobalSearch() {
   </div>;
 }
 
+export function ThemeToggle({ inReader = false }) {
+  const { theme, toggleTheme } = useTheme();
+  const themeAction = theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الداكن';
+  return <button type="button" className={`theme-toggle ${inReader ? 'theme-toggle-reader' : ''}`} onClick={toggleTheme} aria-label={themeAction} title={themeAction}>
+    {theme === 'dark' ? <Sun size={19} aria-hidden="true"/> : <Moon size={19} aria-hidden="true"/>}<span>{theme === 'dark' ? 'نهاري' : 'داكن'}</span>
+  </button>;
+}
+
 function Topbar() {
   const { hijriDate } = useApp();
   const route = useLocation();
@@ -85,6 +94,7 @@ function Topbar() {
       <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'نور يومك يبدأ هنا' : label}</strong></div></div>
       <div className="topbar-actions">
         <GlobalSearch/>
+        <ThemeToggle/>
         <Link to="/favorites" className="header-favorite" aria-label="المفضلة"><Bookmark size={19}/></Link>
         <div className="topbar-date" title="التاريخ الهجري تقريبي وقد يختلف حسب الرؤية"><CalendarDays size={17}/><span>{hijriDate}</span></div>
       </div>

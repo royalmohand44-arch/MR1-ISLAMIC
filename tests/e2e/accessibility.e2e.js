@@ -12,25 +12,28 @@ const routes = [
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const width of [390, 1440]) {
-  test(`automated WCAG checks at ${width}px including the open dock menu`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mockApis(page, { offline: true });
-    for (const [route, selector] of routes) {
-      await page.goto(`/#${route}`);
-      await expect(page.locator(selector).first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      // Wait for network fallback state and any focus/color transition to settle.
-      await page.waitForTimeout(300);
+  for (const theme of ['dark', 'light']) {
+    test(`automated WCAG checks in ${theme} mode at ${width}px including the open dock menu`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockApis(page, { offline: true });
+      for (const [route, selector] of routes) {
+        await page.goto(`/#${route}`);
+        await expect(page.locator(selector).first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        // Wait for network fallback state and any focus/color transition to settle.
+        await page.waitForTimeout(300);
+        const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+        expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), route).toEqual([]);
+      }
+      await page.goto('/#/');
+      await page.getByRole('button', { name: 'المزيد' }).click();
       const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-      expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), route).toEqual([]);
-    }
-    await page.goto('/#/');
-    await page.getByRole('button', { name: 'المزيد' }).click();
-    const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-    expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), 'open more menu').toEqual([]);
-  });
+      expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), 'open more menu').toEqual([]);
+    });
+  }
 }
 
 test('the busy qibla location control remains legible and announces its state', async ({ page }) => {

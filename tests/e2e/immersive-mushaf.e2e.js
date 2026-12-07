@@ -91,48 +91,51 @@ test('a surah card opens its beginning, while verse details and the way back rem
   await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
 });
 
-test('all 114 surah choices open at the heading and first verse, including split-page headings', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/mushaf/1');
-  await expect(page.locator('.mushaf-paper')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const problems = [];
-  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
-    await page.setViewportSize(viewport);
-    let repeated = 0;
-    for (const chapter of chapters) {
-      const targetPage = firstVersePage(chapter.id);
-      expect(targetPage).toBeGreaterThan(0);
-      await page.evaluate(({ targetPage: p, id }) => { window.location.hash = `#/mushaf/${p}?surah=${id}`; }, { targetPage, id: chapter.id });
-      await page.waitForFunction(({ p, id }) => document.querySelector('.mushaf-paper')?.dataset.page === String(p)
-        && document.querySelector(`#mushaf-surah-${id}.mushaf-heading-selected`), { p: targetPage, id: chapter.id });
-      await afterLayout(page);
-      const result = await page.evaluate(({ id }) => {
-        const header = document.querySelector('.mushaf-paper-header').getBoundingClientRect();
-        const heading = document.querySelector(`#mushaf-surah-${id}`);
-        const verse = document.querySelector(`[data-verse="${id}:1"]`);
-        const h = heading?.getBoundingClientRect();
-        const v = verse?.getBoundingClientRect();
-        const previous = heading?.closest('.mushaf-line')?.previousElementSibling?.getBoundingClientRect();
-        return { headerBottom: header.bottom, headingTop: h?.top, headingBottom: h?.bottom, previousBottom: previous?.bottom, verseTop: v?.top, verseBottom: v?.bottom, repeated: heading?.dataset.repeatedHeading === 'true' };
-      }, { id: chapter.id });
-      if (result.repeated) repeated += 1;
-      if (result.headingTop < result.headerBottom - 1 || result.headingTop > result.headerBottom + 55
-        || (result.previousBottom != null && result.previousBottom > result.headerBottom + 1)
-        || result.verseTop < result.headerBottom || result.verseBottom > viewport.height || result.verseTop == null) problems.push({ viewport, chapter: chapter.id, targetPage, ...result });
+for (const theme of ['dark', 'light']) {
+  test(`all 114 surah choices open correctly in ${theme} mode, including split-page headings`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/mushaf/1');
+    await expect(page.locator('.mushaf-paper')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const problems = [];
+    for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+      await page.setViewportSize(viewport);
+      let repeated = 0;
+      for (const chapter of chapters) {
+        const targetPage = firstVersePage(chapter.id);
+        expect(targetPage).toBeGreaterThan(0);
+        await page.evaluate(({ targetPage: p, id }) => { window.location.hash = `#/mushaf/${p}?surah=${id}`; }, { targetPage, id: chapter.id });
+        await page.waitForFunction(({ p, id }) => document.querySelector('.mushaf-paper')?.dataset.page === String(p)
+          && document.querySelector(`#mushaf-surah-${id}.mushaf-heading-selected`), { p: targetPage, id: chapter.id });
+        await afterLayout(page);
+        const result = await page.evaluate(({ id }) => {
+          const header = document.querySelector('.mushaf-paper-header').getBoundingClientRect();
+          const heading = document.querySelector(`#mushaf-surah-${id}`);
+          const verse = document.querySelector(`[data-verse="${id}:1"]`);
+          const h = heading?.getBoundingClientRect();
+          const v = verse?.getBoundingClientRect();
+          const previous = heading?.closest('.mushaf-line')?.previousElementSibling?.getBoundingClientRect();
+          return { headerBottom: header.bottom, headingTop: h?.top, headingBottom: h?.bottom, previousBottom: previous?.bottom, verseTop: v?.top, verseBottom: v?.bottom, repeated: heading?.dataset.repeatedHeading === 'true' };
+        }, { id: chapter.id });
+        if (result.repeated) repeated += 1;
+        if (result.headingTop < result.headerBottom - 1 || result.headingTop > result.headerBottom + 55
+          || (result.previousBottom != null && result.previousBottom > result.headerBottom + 1)
+          || result.verseTop < result.headerBottom || result.verseBottom > viewport.height || result.verseTop == null) problems.push({ viewport, chapter: chapter.id, targetPage, ...result });
+      }
+      expect(repeated).toBe(21);
     }
-    expect(repeated).toBe(21);
-  }
-  expect(problems).toEqual([]);
-  await page.goto('/#/mushaf/208?surah=10');
-  await expect(page.locator('#mushaf-surah-10')).toHaveAttribute('data-repeated-heading', 'true');
-  await expect(page.locator('[data-basmala-surah="10"]')).toBeInViewport();
-  await expect(page.locator('[data-verse="10:1"]').first()).toBeInViewport();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.mushaf-paper')).toHaveAttribute('data-page', '207');
-  await expect(page.locator('#mushaf-surah-10')).not.toHaveAttribute('data-repeated-heading');
-});
+    expect(problems).toEqual([]);
+    await page.goto('/#/mushaf/208?surah=10');
+    await expect(page.locator('#mushaf-surah-10')).toHaveAttribute('data-repeated-heading', 'true');
+    await expect(page.locator('[data-basmala-surah="10"]')).toBeInViewport();
+    await expect(page.locator('[data-verse="10:1"]').first()).toBeInViewport();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('.mushaf-paper')).toHaveAttribute('data-page', '207');
+    await expect(page.locator('#mushaf-surah-10')).not.toHaveAttribute('data-repeated-heading');
+  });
+}
 
 test.describe('touch reading', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -220,33 +223,42 @@ test.describe('touch reading', () => {
   });
 });
 
-test('the reader reflows at a narrow zoom-equivalent viewport without horizontal scrolling', async ({ page }) => {
-  // 160 CSS pixels is the effective width of a 320px window at 200% zoom.
-  await page.setViewportSize({ width: 160, height: 284 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/#/mushaf/570');
-  await expect(page.locator('.mushaf-paper')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  await afterLayout(page);
-  await expect(page.locator('.mushaf-wrap-line').first()).toBeVisible();
-  const geometry = await page.evaluate(() => {
-    const workspace = document.querySelector('.mushaf-workspace');
-    const bounds = workspace.getBoundingClientRect();
-    const overflowing = [...document.querySelectorAll('.mushaf-word, .mushaf-verse-mark, .mushaf-paper-header > *')].some((el) => {
-      const rect = el.getBoundingClientRect();
-      return rect.left < bounds.left - 1 || rect.right > bounds.right + 1;
+for (const theme of ['dark', 'light']) {
+  test(`the ${theme} reader reflows at a narrow zoom-equivalent viewport without horizontal scrolling`, async ({ page }) => {
+    // 160 CSS pixels is the effective width of a 320px window at 200% zoom.
+    await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
+    await page.setViewportSize({ width: 160, height: 284 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/mushaf/570');
+    await expect(page.locator('.mushaf-paper')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await afterLayout(page);
+    await expect(page.locator('.mushaf-wrap-line').first()).toBeVisible();
+    const geometry = await page.evaluate(() => {
+      const workspace = document.querySelector('.mushaf-workspace');
+      const bounds = workspace.getBoundingClientRect();
+      const overflowing = [...document.querySelectorAll('.mushaf-word, .mushaf-verse-mark, .mushaf-paper-header > *')].some((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.left < bounds.left - 1 || rect.right > bounds.right + 1;
+      });
+      const documentWidth = document.documentElement.scrollWidth;
+      workspace.scrollTop = workspace.scrollHeight;
+      const footer = document.querySelector('.mushaf-page-ornament').getBoundingClientRect();
+      const toggle = document.querySelector('.theme-toggle-reader').getBoundingClientRect();
+      return { overflowing, documentWidth, viewportWidth: innerWidth, footerVisible: footer.bottom <= bounds.bottom + 1,
+        toggleVisible: toggle.left >= bounds.left && toggle.right <= bounds.right && toggle.bottom <= bounds.bottom + 1,
+        toggleWidth: toggle.width, toggleHeight: toggle.height };
     });
-    const documentWidth = document.documentElement.scrollWidth;
-    workspace.scrollTop = workspace.scrollHeight;
-    const footer = document.querySelector('.mushaf-page-ornament').getBoundingClientRect();
-    return { overflowing, documentWidth, viewportWidth: innerWidth, footerVisible: footer.bottom <= bounds.bottom + 1 };
+    expect(geometry.overflowing).toBe(false);
+    expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+    expect(geometry.footerVisible).toBe(true);
+    expect(geometry.toggleVisible).toBe(true);
+    expect(geometry.toggleWidth).toBeGreaterThanOrEqual(44);
+    expect(geometry.toggleHeight).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.mushaf-paper')).toHaveAttribute('data-page', '571');
   });
-  expect(geometry.overflowing).toBe(false);
-  expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
-  expect(geometry.footerVisible).toBe(true);
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.mushaf-paper')).toHaveAttribute('data-page', '571');
-});
+}
 
 test('two rare Quranic combining marks use the complete fallback without altering the text', async ({ page }) => {
   for (const [targetPage, surah, ayah, sign] of [[226, 11, 41, '\u06ea'], [236, 12, 11, '\u06eb']]) {

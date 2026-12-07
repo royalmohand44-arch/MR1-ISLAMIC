@@ -88,6 +88,44 @@ test('individual surah has an online fallback if local Quran is unavailable', as
   await expect(page.locator('.ayah-card').first()).toContainText('اختبار 1');
 });
 
+test('malformed saved values cannot blank the app and valid favorites survive recovery', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('state-recovery-seeded')) return;
+    localStorage.setItem('state-recovery-seeded', '1');
+    localStorage.setItem('mr1-favorites', JSON.stringify([
+      null, { key: 'surah-1', type: 'surah', surah: 1 }, 'broken',
+      { key: 'ayah-1-1', type: 'ayah', surah: 1, ayah: { toString: null, valueOf: null } },
+      { key: 'ayah-94-5', type: 'ayah', surah: 94, ayah: 5 },
+      { key: 'dhikr-1-1', type: 'dhikr', category: 1, item: 1 },
+      { key: 'ayah-1-99', type: 'ayah', surah: 1, ayah: 99 },
+    ]));
+    localStorage.setItem('mr1-tasbih', 'null');
+    localStorage.setItem('mr1-last-read', JSON.stringify({ surah: 1, ayah: { invalid: true } }));
+    localStorage.setItem('mr1-prayer-method', '999');
+    localStorage.setItem('mr1-dhikr-progress', JSON.stringify({ date: 'invalid', values: null }));
+  });
+  await mockApis(page, { offline: true });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/#/quran');
+  await expect(page.locator('.surah-grid')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mr1-favorites')))).toEqual([
+    { key: 'surah-1', type: 'surah', surah: 1 },
+    { key: 'ayah-94-5', type: 'ayah', surah: 94, ayah: 5 },
+    { key: 'dhikr-1-1', type: 'dhikr', category: 1, item: 1 },
+  ]);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mr1-last-read')))).toBeNull();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mr1-prayer-method')))).toBe(5);
+  await page.goto('/#/favorites');
+  await expect(page.locator('.favorite-card')).toHaveCount(3);
+  await expect(page.locator('.favorite-card').first()).toContainText('الفاتحة');
+  await page.goto('/#/tasbih');
+  await page.locator('.tasbih-circle').click();
+  await expect(page.locator('.tasbih-circle strong')).toHaveText('1');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mr1-tasbih')).count)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('editorial artwork and the supplied brand load while reduced motion stays quiet', async ({ page }) => {
   await mockApis(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -96,8 +134,11 @@ test('editorial artwork and the supplied brand load while reduced motion stays q
   const artwork = hero.locator('.hero-art-board img');
   const mark = page.locator('.topbar .brand-symbol img');
   await expect(hero).toBeVisible();
-  await expect(artwork).toHaveAttribute('src', '/images/editorial-hero.webp');
+  await expect(artwork).toHaveAttribute('src', '/images/reader-night-hero.webp');
   await expect(mark).toHaveAttribute('src', '/images/mr1-mark.webp');
+  await expect.poll(() => artwork.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'تفعيل الوضع النهاري' }).click();
+  await expect(artwork).toHaveAttribute('src', '/images/editorial-hero.webp');
   await expect.poll(() => artwork.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await expect.poll(() => mark.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('.hero-water-canvas, .nav-water-ripple')).toHaveCount(0);
@@ -118,44 +159,60 @@ test('the hero and navigation remain usable without the illustration or WebGL', 
     };
   });
   await mockApis(page);
-  await page.route('**/images/editorial-hero.webp', (route) => route.abort());
+  await page.route(/\/images\/(?:editorial-hero|reader-night-hero)\.webp$/, (route) => route.abort());
   await page.goto('/#/');
   await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
   await page.locator('.hero-banner').getByRole('link', { name: /ابدأ القراءة/ }).click();
   await expect(page.locator('.mushaf-paper')).toBeVisible();
 });
 
-test('all main routes fit widths from 320 to 1440 without uncaught errors', async ({ page }) => {
-  test.setTimeout(120_000);
-  await mockApis(page, { offline: true });
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  const routes = [
-    ['/', '.hero-banner'], ['/quran', '.surah-grid'], ['/quran/1', '.ayah-card'],
-    ['/mushaf/1', '.mushaf-paper'], ['/mushaf/604', '.mushaf-paper'],
-    ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'], ['/prayer', '.schedule-grid'],
-    ['/qibla', '.qibla-layout'], ['/tasbih', '.tasbih-layout'], ['/listen', '.audio-studio'], ['/favorites', '.favorites-empty'],
-    ['/memorize', '.practice-settings'], ['/calendar', '.calendar-card'], ['/library', '.library-grid'],
-  ];
-  for (const width of [320, 375, 390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    for (const [route, selector] of routes) {
-      await page.goto(`/#${route}`);
-      await expect(page.locator(selector).first()).toBeVisible();
-      const dimensions = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
-      expect(dimensions.scroll, `${route} at ${width}px`).toBeLessThanOrEqual(dimensions.width);
-      if (route.startsWith('/mushaf')) {
-        await expect(page.locator('.bottom-nav-wrap')).toHaveCount(0);
-        const paper = await page.locator('.mushaf-paper').boundingBox();
-        expect(paper.x, `${route} reading surface at ${width}px`).toBeGreaterThanOrEqual(0);
-        expect(paper.x + paper.width, `${route} reading surface at ${width}px`).toBeLessThanOrEqual(width + 1);
-        await expect(page.locator('.mushaf-pagination, .mushaf-topbar, #page-number')).toHaveCount(0);
-      } else {
-        const dock = await page.locator('.bottom-nav-wrap').boundingBox();
-        expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);
-        expect(dock.x + dock.width, `${route} dock at ${width}px`).toBeLessThanOrEqual(width + 1);
+for (const theme of ['dark', 'light']) {
+  test(`all main routes fit widths from 320 to 1440 in ${theme} mode without uncaught errors`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
+    await mockApis(page, { offline: true });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const routes = [
+      ['/', '.hero-banner'], ['/quran', '.surah-grid'], ['/quran/1', '.ayah-card'],
+      ['/mushaf/1', '.mushaf-paper'], ['/mushaf/604', '.mushaf-paper'],
+      ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'], ['/prayer', '.schedule-grid'],
+      ['/qibla', '.qibla-layout'], ['/tasbih', '.tasbih-layout'], ['/listen', '.audio-studio'], ['/favorites', '.favorites-empty'],
+      ['/memorize', '.practice-settings'], ['/calendar', '.calendar-card'], ['/library', '.library-grid'],
+    ];
+    for (const width of [320, 375, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [route, selector] of routes) {
+        await page.goto(`/#${route}`);
+        await expect(page.locator(selector).first()).toBeVisible();
+        const dimensions = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
+        expect(dimensions.scroll, `${route} at ${width}px`).toBeLessThanOrEqual(dimensions.width);
+        if (route.startsWith('/mushaf')) {
+          await expect(page.locator('.bottom-nav-wrap')).toHaveCount(0);
+          const paper = await page.locator('.mushaf-paper').boundingBox();
+          expect(paper.x, `${route} reading surface at ${width}px`).toBeGreaterThanOrEqual(0);
+          expect(paper.x + paper.width, `${route} reading surface at ${width}px`).toBeLessThanOrEqual(width + 1);
+          await expect(page.locator('.mushaf-pagination, .mushaf-topbar, #page-number')).toHaveCount(0);
+        } else {
+          const dock = await page.locator('.bottom-nav-wrap').boundingBox();
+          expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);
+          expect(dock.x + dock.width, `${route} dock at ${width}px`).toBeLessThanOrEqual(width + 1);
+          const header = await page.evaluate(() => [...document.querySelectorAll('.topbar .brand, .global-search, .theme-toggle, .header-favorite')].map((element) => {
+            const rect = element.getBoundingClientRect();
+            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+          }));
+          for (let i = 0; i < header.length; i += 1) {
+            expect(header[i].left, `${route} header at ${width}px`).toBeGreaterThanOrEqual(-1);
+            expect(header[i].right, `${route} header at ${width}px`).toBeLessThanOrEqual(width + 1);
+            for (let j = i + 1; j < header.length; j += 1) {
+              const overlaps = header[i].left < header[j].right - 1 && header[i].right > header[j].left + 1
+                && header[i].top < header[j].bottom - 1 && header[i].bottom > header[j].top + 1;
+              expect(overlaps, `${route} header controls overlap at ${width}px`).toBe(false);
+            }
+          }
+        }
       }
     }
-  }
-  expect(errors).toEqual([]);
-});
+    expect(errors).toEqual([]);
+  });
+}

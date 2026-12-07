@@ -5,6 +5,7 @@ import {
   Clock3, Compass, Headphones, LibraryBig, MoonStar, Play, Repeat2, Sparkles, Sun, Sunrise,
 } from 'lucide-react';
 import { useApp } from '../store';
+import { useTheme } from '../theme';
 import { featuredReciterIds } from '../data';
 import { formatGregorian, toArabic } from '../lib';
 import { calmHearts, easeAfterHardship } from '../quotes';
@@ -31,6 +32,7 @@ const dailyCategories = [
 
 export default function Dashboard() {
   const { now, location, lastRead, chapters, adhkar, reciters, playSurah } = useApp();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const lastChapter = chapters.find((chapter) => chapter.id === lastRead?.surah) || chapters[0];
   const featured = featuredReciterIds.map((id) => reciters.find((reciter) => reciter.id === id)).filter(Boolean).slice(0, 4);
@@ -50,7 +52,7 @@ export default function Dashboard() {
         <div className="hero-verse"><span>﴿ {calmHearts} ﴾</span><small>الرعد · ٢٨</small></div>
       </div>
       <div className="hero-visual" aria-hidden="true">
-        <div className="hero-art-board"><img src="/images/editorial-hero.webp" alt=""/></div>
+        <div className="hero-art-board"><img src={theme === 'dark' ? '/images/reader-night-hero.webp' : '/images/editorial-hero.webp'} alt=""/></div>
         <span className="hero-art-number">01 <small>/ MR1</small></span>
         <span className="hero-art-seal">✳<small>نُورٌ<br/>لِكُلِّ يَوْم</small></span>
         <span className="hero-art-tape"/>

@@ -8,7 +8,7 @@ html:has(.immersive-layout), body:has(.immersive-layout) { min-width: 0; }
 .immersive-reader {
   --mushaf-column: min(100%, 640px, max(320px, 62dvh));
   --mushaf-header-space: max(calc(env(safe-area-inset-top) + 30px), clamp(52px, 9.4dvh, 90px));
-  --mushaf-footer-space: max(calc(env(safe-area-inset-bottom) + 24px), clamp(52px, 9.4dvh, 90px));
+  --mushaf-footer-space: max(calc(env(safe-area-inset-bottom) + 52px), clamp(52px, 9.4dvh, 90px));
   position: relative;
   height: 100dvh;
   min-height: 0;
@@ -162,6 +162,7 @@ html:has(.immersive-layout), body:has(.immersive-layout) { min-width: 0; }
 .mushaf-paper-footer {
   min-height: var(--mushaf-footer-space);
   padding-top: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex: none;
   align-items: flex-start;

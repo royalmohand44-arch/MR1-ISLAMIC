@@ -5,7 +5,7 @@ import { useApp } from '../store';
 import { mushafPages } from '../data';
 import { juzForPage, mushafPageForVerse } from '../mushaf';
 import { toArabic } from '../lib';
-import { EmptyState } from '../components/UI';
+import { EmptyState, ThemeToggle } from '../components/UI';
 import layout from '../content/mushaf-lines.json';
 
 const juzNames = [
@@ -324,7 +324,7 @@ export default function Mushaf() {
         <header className="mushaf-paper-header"><span>الجزء {juzNames[juzForPage(page) - 1]}</span><Link to="/quran" className="mushaf-surah-label" aria-label="العودة إلى فهرس السور" title="العودة إلى فهرس السور">{chapter.name}</Link></header>
         <div className="mushaf-page-body">{repeatedHeading && <PageLine entries={[[ 'h', focusedSurah ]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} repeatedHeading/>}{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} key={index}/>)}</div>
         <div className="mushaf-focus-spacer" ref={spacerRef} aria-hidden="true"/>
-        <footer className="mushaf-paper-footer"><PageOrnament page={page}/></footer>
+        <footer className="mushaf-paper-footer"><PageOrnament page={page}/><ThemeToggle inReader/></footer>
       </article>}
     </div>
     <div className="sr-only" role="status" aria-live="polite">صفحة {toArabic(page)} من ٦٠٤، سورة {chapter.name}</div>
