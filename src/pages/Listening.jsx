@@ -1,13 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Headphones, Music2, Pause, Play, Search, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
+import { Check, Download, Headphones, Music2, Pause, Play, Search, SkipBack, SkipForward, Sparkles, Trash2, Volume2, WifiOff } from 'lucide-react';
 import { useApp } from '../store';
 import { featuredReciterIds } from '../data';
-import { formatAudioTime, getMoshaf, normalizeArabic, surahAvailable, toArabic } from '../lib';
+import { audioUrl, formatAudioTime, getMoshaf, normalizeArabic, surahAvailable, toArabic } from '../lib';
+import { audioOfflineKey, formatBytesArabic } from '../offline';
 import { EmptyState, PageHeading } from '../components/UI';
 
 export default function Listening() {
-  const { chapters, reciters, reciterStatus, selectedReciterId, setSelectedReciterId, selectedSurah, setSelectedSurah, track, audioPlaying, audioTime, audioDuration, audioError, playSurah, toggleAudio, seekAudio } = useApp();
+  const {
+    online, chapters, reciters, reciterStatus, selectedReciterId, setSelectedReciterId,
+    selectedSurah, setSelectedSurah, track, audioPlaying, audioTime, audioDuration,
+    audioError, playSurah, toggleAudio, seekAudio,
+    offlineAudio, audioDownloading, downloadSurahAudio, removeOfflineAudioItem,
+  } = useApp();
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(12);
   const reciter = reciters.find((item) => item.id === Number(selectedReciterId)) || reciters[0];
@@ -17,6 +23,11 @@ export default function Listening() {
   const trackChapter = chapters.find((chapter) => chapter.id === track?.surah);
   const currentIsTrack = track?.reciterId === reciter?.id && track?.surah === Number(selectedSurah);
   const selectedIndex = available.findIndex((chapter) => chapter.id === Number(selectedSurah));
+  const selectedSrc = moshaf && currentChapter ? audioUrl(moshaf, currentChapter.id) : '';
+  const selectedKey = reciter && currentChapter ? audioOfflineKey(reciter.id, currentChapter.id) : '';
+  const selectedCached = selectedKey ? offlineAudio[selectedKey] : null;
+  const selectedDownloading = selectedKey && audioDownloading[selectedKey] != null;
+
   useEffect(() => {
     if (available.length && !available.some((chapter) => chapter.id === Number(selectedSurah))) setSelectedSurah(available[0].id);
   }, [available, selectedSurah, setSelectedSurah]);
@@ -35,11 +46,25 @@ export default function Listening() {
   };
   return <div className="inner-page listen-page">
     <PageHeading eyebrow="وَإِذَا قُرِئَ الْقُرْآنُ فَاسْتَمِعُوا لَهُ" title="استمع للقرآن" description="تلاوات عذبة، تأخذك إلى مساحة من السكينة." icon={Headphones}/>
+    {!online && <div className="inline-note offline-listen-note"><WifiOff size={16}/> أنت غير متصل بالإنترنت — السور المحمّلة مسبقًا متاحة للتشغيل أوفلاين.</div>}
     <div className="audio-studio">
       <div className="audio-art"><div className="audio-art-ring ring-one"/><div className="audio-art-ring ring-two"/><span><Headphones size={37} strokeWidth={1.3}/></span><small>MR1 · QURAN</small></div>
-      <div className="audio-studio-content"><span className="audio-kicker"><Sparkles size={14}/> تِلَاوَاتٌ تَطْمَئِنُّ بِهَا الرُّوح</span><h2>أنصت بقلبك</h2><p>اختر قارئك وسورتك، ودع الآيات تملأ يومك نورًا.</p>
+      <div className="audio-studio-content"><span className="audio-kicker"><Sparkles size={14}/> تِلَاوَاتٌ تَطْمَئِنُّ بِهَا الرُّوح</span><h2>أنصت بقلبك</h2><p>اختر قارئك وسورتك، ويمكنك تحميل أي سورة للاستماع إليها دون إنترنت.</p>
         <div className="audio-selects"><label>القارئ<select aria-label="اختر القارئ" value={reciter?.id || ''} onChange={(event) => setSelectedReciterId(Number(event.target.value))}>{reciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>السورة<select aria-label="اختر السورة" value={available.some((item) => item.id === Number(selectedSurah)) ? selectedSurah : (available[0]?.id || '')} onChange={(event) => setSelectedSurah(Number(event.target.value))}>{available.map((item) => <option key={item.id} value={item.id}>سورة {item.name}</option>)}</select></label></div>
-        <p className="moshaf-label">{moshaf?.name || 'اختر القارئ'} {available.length > 0 && `· ${toArabic(available.length)} سورة متاحة`}</p>
+        <div className="moshaf-offline-bar">
+          <p className="moshaf-label">{moshaf?.name || 'اختر القارئ'} {available.length > 0 && `· ${toArabic(available.length)} سورة متاحة`}</p>
+          {currentChapter && moshaf && (selectedDownloading ? (
+            <span className="download-progress-pill">جارٍ التحميل {toArabic(audioDownloading[selectedKey])}٪</span>
+          ) : selectedCached ? (
+            <button type="button" className="offline-pill is-saved" onClick={() => removeOfflineAudioItem(selectedKey)}>
+              <Check size={15}/> محمّلة أوفلاين ({formatBytesArabic(selectedCached.size)}) · <Trash2 size={14}/>
+            </button>
+          ) : (
+            <button type="button" className="offline-pill" disabled={!online} onClick={() => downloadSurahAudio(reciter, currentChapter.id)}>
+              <Download size={15}/> تحميل أوفلاين
+            </button>
+          ))}
+        </div>
       </div>
     </div>
     <div className="audio-player surface">
@@ -49,7 +74,7 @@ export default function Listening() {
     </div>
     {track?.kind === 'ayah' && <div className="inline-note">تعمل الآن جلسة تكرار آية بآية. <Link className="inline-link" to="/memorize">العودة إلى مساحة الحفظ</Link> · تشغيل سورة هنا ينهي الجلسة.</div>}
     {audioError && <div className="inline-alert" role="status">{audioError}</div>}
-    {reciterStatus === 'fallback' && <div className="inline-note">تعذّر تحميل القائمة الكاملة الآن؛ تظهر قائمة مختصرة. تشغيل التلاوات يحتاج إلى اتصال بالإنترنت.</div>}
+    {reciterStatus === 'fallback' && <div className="inline-note">تظهر قائمة القرّاء المدمجة؛ يمكنك تحميل أي سورة للاستماع دون إنترنت أو الاتصال لعرض المزيد.</div>}
     {reciterStatus === 'loading' && <div className="inline-note">جارٍ تحديث قائمة القرّاء...</div>}
     <div className="list-caption listen-list-heading"><div><h2>اكتشف القرّاء</h2><p>أصوات تحبها، وآيات لا تُملّ</p></div><label className="field-search"><Search size={18}/><input value={query} onChange={(event) => { setQuery(event.target.value); setVisible(12); }} placeholder="ابحث عن قارئ..." aria-label="بحث عن قارئ"/></label></div>
     {filtered.length ? <><div className="reciter-grid">{filtered.slice(0, visible).map((item, index) => {
@@ -64,6 +89,6 @@ export default function Listening() {
         if (playable) playSurah(item, playable);
       }}><span className={`reciter-avatar avatar-${index % 4}`}><Headphones size={21}/></span><span className="reciter-card-copy"><strong>{item.name}</strong><small>{itemMoshaf?.name || 'تلاوة قرآنية'}</small></span><span className="reciter-card-play">{playingThis ? <Pause size={15} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}</span></button>;
     })}</div>{visible < filtered.length && <div className="load-more"><button className="button button-secondary" onClick={() => setVisible((count) => count + 12)}>عرض المزيد من القرّاء</button></div>}</> : <EmptyState title="لم نجد هذا القارئ" description="جرّب البحث باسم آخر."/>}
-    <p className="source-note">الاستماع إلى التلاوات يحتاج إلى اتصال بالإنترنت.</p>
+    <p className="source-note">التلاوات متاحة للاستماع الفوري عبر الإنترنت، أو بالتحميل المسبق للعمل أوفلاين من <Link to="/settings">الإعدادات</Link>.</p>
   </div>;
 }

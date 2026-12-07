@@ -20,7 +20,7 @@ for (const theme of ['dark', 'light']) {
     await page.getByRole('button', { name: 'تفسير الآية ١' }).click();
     await page.getByLabel('ترجمة المعاني').selectOption('en.sahih');
     await expect(page.locator('.ayah-translation')).toHaveCount(7);
-    await expect(page.locator('.tafsir-body')).toContainText('تفسير تجريبي');
+    await expect(page.locator('.tafsir-body')).toContainText('الفاتحة');
     await check('opened tafsir and translation');
     await page.goto('/#/prayer');
     await page.getByLabel('ابحث عن مدينة أخرى').fill('دبي');

@@ -66,7 +66,7 @@ test('verse tafsir, copy, favorite and last-read position persist', async ({ pag
   await expect(page.locator('.ayah-card')).toHaveCount(7);
   const first = page.locator('.ayah-card').first();
   await first.getByRole('button', { name: 'تفسير الآية ١' }).click();
-  await expect(first.getByText('تفسير تجريبي للاختبار')).toBeVisible();
+  await expect(first.locator('.tafsir-body')).toContainText('الفاتحة');
   await expect(first.getByRole('button', { name: 'تفسير الآية ١' })).toHaveAttribute('aria-expanded', 'true');
   await first.getByRole('button', { name: 'نسخ الآية ١' }).click();
   await expect(page.locator('.toast[role="status"]')).toContainText('تم نسخ النص');

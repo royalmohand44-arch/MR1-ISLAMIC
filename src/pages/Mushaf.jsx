@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { BookOpen, BookText, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Headphones, Pause, X } from 'lucide-react';
 import { useApp } from '../store';
 import { mushafPages } from '../data';
 import { juzForPage, mushafPageForVerse } from '../mushaf';
+import { TAFSIR_EDITIONS } from '../editions';
+import { getLocalTafsirAyah } from '../tafsirLocal';
 import { toArabic } from '../lib';
 import { EmptyState, ThemeToggle } from '../components/UI';
 import layout from '../content/mushaf-lines.json';
@@ -14,8 +16,6 @@ const juzNames = [
   'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون',
 ];
 
-// Font discovery can finish after a cold page mount. Explicitly load both the
-// reading face and its two-word fallback before measuring the lines again.
 function readyMushafFonts() {
   if (!document.fonts?.load) return Promise.resolve();
   return Promise.all([
@@ -34,9 +34,6 @@ function VerseMark({ chapter, verse }) {
   </Link>;
 }
 
-// The two combining signs U+06EA and U+06EB are not in the Madina font. Use
-// the complete Amiri Quran face for those whole words so the original marks
-// stay attached to their letters. Keep spaces and all text nodes verbatim.
 function QuranWords({ text, marker }) {
   const pieces = [];
   const pattern = /(\S+(?:[ \t]+[\u06d6-\u06dc]+)*)([ \t]*)/gu;
@@ -58,7 +55,7 @@ function QuranWords({ text, marker }) {
   return pieces;
 }
 
-function PageLine({ entries, width, quran, chapters, selectedSurah, repeatedHeading = false }) {
+function PageLine({ entries, width, quran, chapters, selectedSurah, activeAyahKey, repeatedHeading = false }) {
   const first = entries[0];
   if (first[0] === 'h') {
     const chapter = chapters[first[1] - 1];
@@ -72,7 +69,8 @@ function PageLine({ entries, width, quran, chapters, selectedSurah, repeatedHead
     const [, surah, ayah, start, end, marker] = entry;
     const verse = quran[String(surah)][ayah - 1];
     const chapter = chapters[surah - 1];
-    return <React.Fragment key={`${surah}-${ayah}-${start}-${index}`}><span data-verse={`${surah}:${ayah}`}><QuranWords text={verse.text.slice(start, end)} marker={marker === 1 ? <VerseMark chapter={chapter} verse={ayah}/> : null}/></span></React.Fragment>;
+    const verseKey = `${surah}:${ayah}`;
+    return <React.Fragment key={`${surah}-${ayah}-${start}-${index}`}><span data-verse={verseKey} className={activeAyahKey === verseKey ? 'mushaf-verse-active' : undefined}><QuranWords text={verse.text.slice(start, end)} marker={marker === 1 ? <VerseMark chapter={chapter} verse={ayah}/> : null}/></span></React.Fragment>;
   })}</span></div>;
 }
 
@@ -83,6 +81,105 @@ function PageOrnament({ page }) {
   </span>;
 }
 
+function ExitMushaf() {
+  return <Link to="/" className="mushaf-exit" aria-label="خروج من المصحف إلى الرئيسية" title="خروج من المصحف">
+    <X size={16} aria-hidden="true"/><span>خروج</span>
+  </Link>;
+}
+
+function AyahActionPopover({ selection, onClose }) {
+  const {
+    chapters, lastRead, setLastRead, isFavorite, toggleFavorite,
+    playAyah, track, audioPlaying, toggleAudio, notify, settings,
+  } = useApp();
+  const [tafsirOpen, setTafsirOpen] = useState(false);
+  const [edition, setEdition] = useState(settings.defaultTafsir || 'ar.muyassar');
+  const [tafsirState, setTafsirState] = useState({ status: 'idle', text: '' });
+
+  useEffect(() => {
+    setTafsirOpen(false);
+    setTafsirState({ status: 'idle', text: '' });
+  }, [selection.surah, selection.ayah]);
+
+  useEffect(() => {
+    if (!tafsirOpen) return undefined;
+    let active = true;
+    setTafsirState({ status: 'loading', text: '' });
+    if (edition === 'ar.muyassar') {
+      getLocalTafsirAyah(selection.surah, selection.ayah)
+        .then((text) => {
+          if (!active) return;
+          setTafsirState(text ? { status: 'success', text } : { status: 'error', text: '' });
+        })
+        .catch(() => { if (active) setTafsirState({ status: 'error', text: '' }); });
+      return () => { active = false; };
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    fetch(`https://api.alquran.cloud/v1/ayah/${selection.surah}:${selection.ayah}/${edition}`, { signal: controller.signal })
+      .then((res) => { if (!res.ok) throw new Error(); return res.json(); })
+      .then((body) => {
+        if (body.code === 200 && typeof body.data?.text === 'string' && body.data.text && active) {
+          setTafsirState({ status: 'success', text: body.data.text });
+        } else if (active) setTafsirState({ status: 'error', text: '' });
+      })
+      .catch(() => { if (active) setTafsirState({ status: 'error', text: '' }); })
+      .finally(() => window.clearTimeout(timer));
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [tafsirOpen, selection.surah, selection.ayah, edition]);
+
+  const chapter = chapters[selection.surah - 1];
+  const favKey = `ayah-${selection.surah}-${selection.ayah}`;
+  const savedFavorite = isFavorite(favKey);
+  const bookmarked = lastRead?.surah === selection.surah && lastRead?.ayah === selection.ayah;
+  const playingThis = audioPlaying && track?.kind === 'ayah-single' && track?.surah === selection.surah && track?.ayah === selection.ayah;
+
+  return <section className="mushaf-ayah-popover" role="dialog" aria-label={`خيارات سورة ${chapter?.name} الآية ${toArabic(selection.ayah)}`}>
+    <header className="mushaf-popover-head">
+      <strong>سورة {chapter?.name} · الآية {toArabic(selection.ayah)}</strong>
+      <div className="mushaf-popover-links">
+        <Link to={`/quran/${selection.surah}?ayah=${selection.ayah}`}>التفاصيل</Link>
+        <button type="button" onClick={onClose} aria-label="إغلاق خيارات الآية"><X size={16}/></button>
+      </div>
+    </header>
+    <div className="mushaf-popover-actions">
+      <button type="button" className={tafsirOpen ? 'active' : ''} aria-expanded={tafsirOpen} onClick={() => setTafsirOpen((v) => !v)}>
+        <BookText size={17}/><span>عرض التفسير</span>
+      </button>
+      <button type="button" className={bookmarked ? 'active' : ''} onClick={() => {
+        setLastRead({ surah: selection.surah, ayah: selection.ayah });
+        notify('تمت إضافة علامة للرجوع');
+      }}>
+        <BookmarkCheck size={17}/><span>{bookmarked ? 'علامة محفوظة' : 'إضافة علامة للرجوع'}</span>
+      </button>
+      <button type="button" className={playingThis ? 'active' : ''} onClick={() => {
+        if (playingThis) toggleAudio();
+        else playAyah(selection.surah, selection.ayah);
+      }}>
+        {playingThis ? <Pause size={17}/> : <Headphones size={17}/>}<span>{playingThis ? 'إيقاف' : 'استماع'}</span>
+      </button>
+      <button type="button" className={savedFavorite ? 'active' : ''} onClick={() => {
+        toggleFavorite({ key: favKey, type: 'ayah', surah: selection.surah, ayah: selection.ayah });
+        notify(savedFavorite ? 'تمت الإزالة من المفضلة' : 'تم الحفظ في المفضلة');
+      }}>
+        <Bookmark size={17} fill={savedFavorite ? 'currentColor' : 'none'}/><span>{savedFavorite ? 'محفوظة' : 'حفظ'}</span>
+      </button>
+    </div>
+    {tafsirOpen && <div className="mushaf-popover-tafsir" aria-live="polite">
+      <div className="mushaf-tafsir-select-row">
+        <label>التفسير
+          <select aria-label="اختيار التفسير في المصحف" value={edition} onChange={(e) => setEdition(e.target.value)}>
+            {TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {tafsirState.status === 'loading' && <p className="mushaf-tafsir-status">جارٍ تحميل التفسير...</p>}
+      {tafsirState.status === 'error' && <p className="mushaf-tafsir-status">تعذّر تحميل التفسير المختار حاليًا.</p>}
+      {tafsirState.status === 'success' && <p className="mushaf-tafsir-text">{tafsirState.text}</p>}
+    </div>}
+  </section>;
+}
+
 export default function Mushaf() {
   const { page: pageParam } = useParams();
   const navigate = useNavigate();
@@ -91,6 +188,7 @@ export default function Mushaf() {
   const page = pageParam === undefined ? mushafPageForVerse(lastRead?.surah || 1, lastRead?.ayah || 1) : Number(pageParam);
   const valid = Number.isInteger(page) && page >= 1 && page <= mushafPages.length && (pageParam === undefined || /^\d+$/.test(pageParam));
   const [retrying, setRetrying] = useState(false);
+  const [selectedAyah, setSelectedAyah] = useState(null);
   const pointer = useRef(null);
   const suppressClick = useRef(false);
   const paperRef = useRef(null);
@@ -101,7 +199,6 @@ export default function Mushaf() {
   const selectedChapter = chapters.find((chapter) => chapter.id === requestedSurah);
   const selectedOnPage = !!(valid && selectedChapter && Number.isInteger(requestedAyah) && requestedAyah >= 1
     && requestedAyah <= selectedChapter.total_verses && mushafPageForVerse(requestedSurah, requestedAyah) === page);
-  // The bare /mushaf route resumes the saved verse as well as its page.
   const resumeChapter = pageParam === undefined ? chapters.find((item) => item.id === lastRead?.surah) : null;
   const resumeAyah = Number(lastRead?.ayah);
   const canResume = !!(resumeChapter && Number.isInteger(resumeAyah) && resumeAyah >= 1
@@ -110,13 +207,11 @@ export default function Mushaf() {
   const focusedAyah = selectedOnPage ? requestedAyah : canResume ? resumeAyah : null;
   const focusVerse = focusedAyah > 1;
   const lines = valid ? layout.pages[page - 1].map((entries, index) => ({ entries, width: layout.widths[page - 1][index] })).filter(({ entries }) => entries.length) : [];
-  // In some printed pages a surah heading is the last line of the preceding
-  // page, while its basmala and first verse are on this page. Repeat only that
-  // heading on a focused entry; never move, duplicate or change Quran text.
   const repeatedHeading = !!(focusedSurah && focusedAyah === 1
     && !lines.some(({ entries }) => entries[0][0] === 'h' && entries[0][1] === focusedSurah)
     && layout.pages[page - 2]?.some((entries) => entries[0]?.[0] === 'h' && entries[0][1] === focusedSurah));
 
+  useEffect(() => { setSelectedAyah(null); }, [page]);
   useEffect(() => { ensureQuran().catch(() => {}); }, [ensureQuran]);
   useEffect(() => {
     if (!valid) return;
@@ -143,16 +238,19 @@ export default function Mushaf() {
     const handleKey = (event) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || /^(INPUT|SELECT|TEXTAREA)$/u.test(event.target?.tagName || '') || event.target?.isContentEditable) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (selectedAyah) setSelectedAyah(null);
+        else navigate('/quran');
+        return;
+      }
       if (event.key === 'ArrowRight') { event.preventDefault(); turnPage(1); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); turnPage(-1); }
-      if (event.key === 'Escape') { event.preventDefault(); navigate('/quran'); }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [turnPage, navigate]);
+  }, [turnPage, navigate, selectedAyah]);
 
-  // Each boundary is a real word boundary. Fit a line horizontally only when
-  // needed; wrap rather than squeezing it so far that it becomes unreadable.
   useLayoutEffect(() => {
     const paper = paperRef.current;
     if (!paper || !quran || !valid) return undefined;
@@ -165,9 +263,6 @@ export default function Mushaf() {
         line.classList.remove('mushaf-wrap-line');
         line.querySelector('.mushaf-line-content')?.style.setProperty('--line-fit', '1');
       });
-      // A few long printed lines need only a small page-wide reduction to fit.
-      // Prefer that to an extra visual line, while keeping a legible minimum;
-      // unusually large type still wraps and can be scrolled instead.
       const scaleFor = (line) => {
         const content = line.querySelector('.mushaf-line-content');
         return line.clientWidth && content?.scrollWidth ? Math.min(1, line.clientWidth / content.scrollWidth) : 1;
@@ -194,10 +289,6 @@ export default function Mushaf() {
     return () => { active = false; observer?.disconnect(); window.removeEventListener('resize', fit); };
   }, [page, quran, valid, repeatedHeading]);
 
-  // A chosen surah can start halfway down a page that otherwise fits on the
-  // screen. Give the scrollport just enough trailing space to align its heading
-  // below the quiet sticky labels. Earlier lines remain available by scrolling
-  // up. Reposition after font/viewport changes only until the user scrolls.
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     const paper = paperRef.current;
@@ -216,14 +307,9 @@ export default function Mushaf() {
         const target = focusVerse ? verse : heading || verse;
         const line = target?.closest('.mushaf-line');
         if (header && line) {
-          // Align a selected surah heading with the header edge so remnants of
-          // the preceding line do not peek out above it. Verse text needs a
-          // little breathing room for its taller Arabic glyphs.
           const inset = focusVerse || !heading ? 10 : 0;
           const distance = () => Math.max(0, line.getBoundingClientRect().top - header.getBoundingClientRect().bottom - inset);
           let extra = 0;
-          // The body may release some of its flexible height as the spacer
-          // grows, so recalculate the remaining scroll distance after layout.
           for (let attempt = 0; attempt < 4; attempt += 1) {
             const deficit = distance() - Math.max(0, workspace.scrollHeight - workspace.clientHeight);
             if (deficit <= 0) break;
@@ -234,8 +320,6 @@ export default function Mushaf() {
         }
       }
     };
-    // Font loading may itself clamp scrollTop as wrapped lines become shorter;
-    // that is not a user scroll. Track input, not programmatic scroll events.
     const onUserInput = () => { userMoved = true; };
     const schedulePosition = () => {
       window.cancelAnimationFrame(frame);
@@ -244,7 +328,6 @@ export default function Mushaf() {
     position();
     const observer = focusedSurah && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePosition) : null;
     if (focusedSurah) {
-      // Fitting may wrap a line above the target after the first layout.
       observer?.observe(paper.querySelector('.mushaf-page-body'));
       workspace.addEventListener('pointerdown', onUserInput, { passive: true });
       workspace.addEventListener('wheel', onUserInput, { passive: true });
@@ -264,12 +347,9 @@ export default function Mushaf() {
   }, [page, quran, valid, focusedSurah, focusedAyah, focusVerse, repeatedHeading]);
 
   const onPointerDown = (event) => {
-    // Mouse users can select/copy text normally and use the page edges or keys.
     if (!event.isPrimary || event.pointerType === 'mouse'
       || event.target.closest('button, input, select, textarea, summary')) return;
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
-    // Preserve a normal tap on a verse link, but allow a swipe that starts on it.
-    // Touch pointers are implicitly captured by their original target.
     if (!event.target.closest('a')) {
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture can be unavailable */ }
     }
@@ -293,7 +373,6 @@ export default function Mushaf() {
       event.preventDefault();
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 0);
-      // In a right-to-left mushaf, a swipe to the right reveals the next page.
       turnPage(dx > 0 ? 1 : -1);
     }
   };
@@ -303,30 +382,48 @@ export default function Mushaf() {
     event.preventDefault();
     event.stopPropagation();
   };
+  const onPaperClick = (event) => {
+    if (suppressClick.current || event.target.closest('a, button')) return;
+    const selectedText = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+    if (selectedText) return;
+    const verseEl = event.target.closest('[data-verse]');
+    if (!verseEl) {
+      if (selectedAyah) setSelectedAyah(null);
+      return;
+    }
+    const [surahStr, ayahStr] = (verseEl.dataset.verse || '').split(':');
+    const surah = Number(surahStr);
+    const ayah = Number(ayahStr);
+    if (!surah || !ayah) return;
+    setSelectedAyah((prev) => (prev?.surah === surah && prev?.ayah === ayah ? null : { surah, ayah }));
+  };
 
   const retry = async () => {
     setRetrying(true);
     try { await ensureQuran(); } catch { /* retry message remains visible */ } finally { setRetrying(false); }
   };
 
-  if (!valid) return <div className="mushaf-invalid"><EmptyState icon={BookOpen} title="هذه الصفحة غير موجودة" description="اختر صفحة بين ١ و٦٠٤."><Link className="button button-primary" to="/mushaf/1">العودة لبداية المصحف</Link><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div>;
+  if (!valid) return <div className="mushaf-invalid"><ExitMushaf/><EmptyState icon={BookOpen} title="هذه الصفحة غير موجودة" description="اختر صفحة بين ١ و٦٠٤."><Link className="button button-primary" to="/mushaf/1">العودة لبداية المصحف</Link><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div>;
   const first = mushafPages[page - 1];
   const chapter = focusedSurah ? chapters[focusedSurah - 1] : chapters[first.sura - 1];
+  const activeAyahKey = selectedAyah ? `${selectedAyah.surah}:${selectedAyah.ayah}` : '';
   return <div className="immersive-reader">
-    <p className="sr-only" id="mushaf-instructions">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم مفاتيح الأسهم. اضغط اسم السورة للعودة إلى الفهرس، ورقم الآية لتفاصيلها.</p>
+    <ExitMushaf/>
+    <p className="sr-only" id="mushaf-instructions">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم مفاتيح الأسهم. اضغط أي آية لعرض التفسير أو الحفظ أو الاستماع، واسم السورة للعودة إلى الفهرس.</p>
     <nav className="mushaf-screen-navigation" aria-label="التنقل بين صفحات المصحف">
       <button type="button" className="mushaf-page-turn mushaf-page-previous" onClick={() => turnPage(-1)} disabled={page === 1} aria-label="الصفحة السابقة" title="الصفحة السابقة"><ChevronRight size={22} aria-hidden="true"/></button>
       <button type="button" className="mushaf-page-turn mushaf-page-next" onClick={() => turnPage(1)} disabled={page === mushafPages.length} aria-label="الصفحة التالية" title="الصفحة التالية"><ChevronLeft size={22} aria-hidden="true"/></button>
     </nav>
     <div className="mushaf-workspace" ref={workspaceRef}>
       {!quran && (quranError && !retrying ? <div className="mushaf-load-state"><EmptyState icon={BookOpen} title="تعذّر تحميل المصحف" description="حاول تحميل صفحات القرآن مرة أخرى."><button className="button button-primary" onClick={retry}>إعادة المحاولة</button><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div> : <div className="mushaf-loading" role="status">جارٍ تجهيز صفحة المصحف...</div>)}
-      {quran && <article key={page} ref={paperRef} className={`mushaf-paper ${page <= 2 ? 'mushaf-opening' : ''} ${repeatedHeading ? 'mushaf-repeated-heading' : ''}`} style={{ '--line-count': lines.length + (repeatedHeading ? 1 : 0) }} data-page={page} aria-label={`صفحة المصحف ${toArabic(page)}`} aria-describedby="mushaf-instructions" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerEnd(event)} onPointerCancel={(event) => onPointerEnd(event, true)} onClickCapture={onClickCapture}>
+      {quran && <article key={page} ref={paperRef} className={`mushaf-paper ${page <= 2 ? 'mushaf-opening' : ''} ${repeatedHeading ? 'mushaf-repeated-heading' : ''}`} style={{ '--line-count': lines.length + (repeatedHeading ? 1 : 0) }} data-page={page} aria-label={`صفحة المصحف ${toArabic(page)}`} aria-describedby="mushaf-instructions" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerEnd(event)} onPointerCancel={(event) => onPointerEnd(event, true)} onClickCapture={onClickCapture} onClick={onPaperClick}>
         <header className="mushaf-paper-header"><span>الجزء {juzNames[juzForPage(page) - 1]}</span><Link to="/quran" className="mushaf-surah-label" aria-label="العودة إلى فهرس السور" title="العودة إلى فهرس السور">{chapter.name}</Link></header>
-        <div className="mushaf-page-body">{repeatedHeading && <PageLine entries={[[ 'h', focusedSurah ]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} repeatedHeading/>}{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} key={index}/>)}</div>
+        <div className="mushaf-page-body">{repeatedHeading && <PageLine entries={[[ 'h', focusedSurah ]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} repeatedHeading/>}{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} key={index}/>)}</div>
         <div className="mushaf-focus-spacer" ref={spacerRef} aria-hidden="true"/>
         <footer className="mushaf-paper-footer"><PageOrnament page={page}/><ThemeToggle inReader/></footer>
       </article>}
     </div>
+    {selectedAyah && <AyahActionPopover selection={selectedAyah} onClose={() => setSelectedAyah(null)}/>}
     <div className="sr-only" role="status" aria-live="polite">صفحة {toArabic(page)} من ٦٠٤، سورة {chapter.name}</div>
   </div>;
 }

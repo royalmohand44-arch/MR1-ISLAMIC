@@ -83,7 +83,7 @@ test('a surah card opens its beginning, while verse details and the way back rem
   await expect(page).toHaveURL(/#\/quran\/36\?ayah=1$/);
   await expect(page.locator('.ayah-card')).toHaveCount(83);
   await page.locator('.ayah-card').first().getByRole('button', { name: 'تفسير الآية ١' }).click();
-  await expect(page.locator('.ayah-card').first()).toContainText('تفسير تجريبي للاختبار');
+  await expect(page.locator('.ayah-card').first()).toContainText('الحروف المقطَّعة');
   await page.getByRole('link', { name: 'قراءة في المصحف' }).click();
   await expect(page).toHaveURL(/#\/mushaf\/440\?surah=36&ayah=1$/);
   await page.getByRole('link', { name: 'العودة إلى فهرس السور' }).click();
@@ -245,9 +245,16 @@ for (const theme of ['dark', 'light']) {
       workspace.scrollTop = workspace.scrollHeight;
       const footer = document.querySelector('.mushaf-page-ornament').getBoundingClientRect();
       const toggle = document.querySelector('.theme-toggle-reader').getBoundingClientRect();
+      const exit = document.querySelector('.mushaf-exit').getBoundingClientRect();
+      const exitOverlapsHeader = [...document.querySelectorAll('.mushaf-paper-header > *')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return exit.left < r.right && exit.right > r.left && exit.top < r.bottom && exit.bottom > r.top;
+      });
       return { overflowing, documentWidth, viewportWidth: innerWidth, footerVisible: footer.bottom <= bounds.bottom + 1,
         toggleVisible: toggle.left >= bounds.left && toggle.right <= bounds.right && toggle.bottom <= bounds.bottom + 1,
-        toggleWidth: toggle.width, toggleHeight: toggle.height };
+        toggleWidth: toggle.width, toggleHeight: toggle.height,
+        exitVisible: exit.left >= bounds.left && exit.right <= bounds.right && exit.top >= 0 && exit.width >= 44 && exit.height >= 44,
+        exitOverlapsHeader };
     });
     expect(geometry.overflowing).toBe(false);
     expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
@@ -255,6 +262,8 @@ for (const theme of ['dark', 'light']) {
     expect(geometry.toggleVisible).toBe(true);
     expect(geometry.toggleWidth).toBeGreaterThanOrEqual(44);
     expect(geometry.toggleHeight).toBeGreaterThanOrEqual(44);
+    expect(geometry.exitVisible).toBe(true);
+    expect(geometry.exitOverlapsHeader).toBe(false);
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.mushaf-paper')).toHaveAttribute('data-page', '571');
   });
@@ -416,10 +425,59 @@ test('keyboard controls appear only on focus, and required attribution remains i
   await expect(page.locator('.mushaf-about, .mushaf-bottom, #page-number')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/quran$/);
-  await expect(page.locator('.footer-legal').getByRole('link', { name: 'Tanzil Project' })).toHaveAttribute('href', 'https://tanzil.net');
-  await expect(page.locator('.footer-legal').getByRole('link', { name: 'الحقوق والتراخيص' })).toHaveAttribute('href', '/licenses/PROJECT-NOTICES.txt');
+  await expect(page.locator('.footer-legal')).toHaveCount(0);
   const notices = await page.request.get('/licenses/PROJECT-NOTICES.txt');
   const noticeText = await notices.text();
   expect(noticeText).toContain('Tanzil Project');
   expect(noticeText).toContain('AlQuran Cloud');
+});
+
+for (const theme of ['dark', 'light']) {
+  test(`the reader exit control stays visible, non-overlapping and exits cleanly in ${theme} mode`, async ({ page }) => {
+    await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/#/mushaf/402');
+      await expect(page.locator('.mushaf-paper')).toBeVisible();
+      const exit = page.getByRole('link', { name: 'خروج من المصحف إلى الرئيسية' });
+      await expect(exit).toBeVisible();
+      const box = await exit.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      const overlapsHeader = await page.evaluate(() => {
+        const e = document.querySelector('.mushaf-exit').getBoundingClientRect();
+        return [...document.querySelectorAll('.mushaf-paper-header > *')].some((el) => {
+          const r = el.getBoundingClientRect();
+          return e.left < r.right && e.right > r.left && e.top < r.bottom && e.bottom > r.top;
+        });
+      });
+      expect(overlapsHeader).toBe(false);
+    }
+    await page.getByRole('link', { name: 'خروج من المصحف إلى الرئيسية' }).click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
+  });
+}
+
+test('the reader exit control remains available while loading, on load errors, and on invalid pages', async ({ page }) => {
+  let allowQuran;
+  let requestedQuran;
+  const gate = new Promise((resolve) => { allowQuran = resolve; });
+  const requested = new Promise((resolve) => { requestedQuran = resolve; });
+  await page.route('**/data/quran-uthmani.txt', async (route) => {
+    requestedQuran();
+    await gate;
+    await route.fulfill({ status: 404, body: 'missing' });
+  });
+  await page.goto('/#/mushaf/1');
+  await requested;
+  await expect(page.getByRole('status').filter({ hasText: 'جارٍ تجهيز صفحة المصحف' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'خروج من المصحف إلى الرئيسية' })).toBeVisible();
+  allowQuran();
+  await expect(page.getByText('تعذّر تحميل المصحف')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'خروج من المصحف إلى الرئيسية' })).toBeVisible();
+  await page.goto('/#/mushaf/0');
+  await expect(page.getByText('هذه الصفحة غير موجودة')).toBeVisible();
+  await page.getByRole('link', { name: 'خروج من المصحف إلى الرئيسية' }).click();
+  await expect(page).toHaveURL(/#\/$/);
 });

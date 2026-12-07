@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Bookmark, Check, ChevronLeft, ChevronRight, Copy, Headphones, Minus, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS, readEditionPreference } from '../editions';
+import { getLocalTafsirAyah } from '../tafsirLocal';
 import { useApp } from '../store';
 import { normalizeArabic, toArabic } from '../lib';
 import { mushafPageForVerse, mushafSurahLink } from '../mushaf';
@@ -44,7 +45,6 @@ export function QuranHome() {
   }, [quran, tab, normalized, chapters]);
   const chooseTab = (id) => { setTab(id); setQuery(''); };
   const handleTabKey = (event, index) => {
-    // In this RTL tab strip, left moves forward visually and right moves back.
     let next;
     if (event.key === 'ArrowLeft') next = (index + 1) % quranTabs.length;
     else if (event.key === 'ArrowRight') next = (index - 1 + quranTabs.length) % quranTabs.length;
@@ -59,7 +59,7 @@ export function QuranHome() {
   return <div className="inner-page quran-page">
     <PageHeading eyebrow="كَلَامُ اللَّهِ" title="القرآن الكريم" description="اقرأ، تدبّر، واجعل لك من كتاب الله نصيبًا كل يوم." icon={BookOpen}/>
     <div className="quran-intro-card">
-      <div className="quran-intro-text"><span><Sparkles size={14}/> رَتِّلْ وَارْتَقِ</span><h2>خيرُ جليسٍ في كل حين</h2><p>القرآن الكريم كاملًا بالرسم العثماني، بين يديك أينما كنت. اسحب لتقليب الصفحات، واضغط اسم السورة للعودة إلى الفهرس.</p><div className="quran-intro-actions"><Link className="button button-gold" to="/mushaf"><BookOpen size={17}/> افتح المصحف <ArrowLeft size={15}/></Link><Link className="quran-continue-link" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>{lastRead ? 'تابع من الآية' : 'عرض الآيات'}</Link></div></div>
+      <div className="quran-intro-text"><span><Sparkles size={14}/> رَتِّلْ وَارْتَقِ</span><h2>خيرُ جليسٍ في كل حين</h2><p>القرآن الكريم كاملًا بالرسم العثماني بين يديك، مع التفسير الميسّر المحلي دون حاجة للإنترنت.</p><div className="quran-intro-actions"><Link className="button button-gold" to="/mushaf"><BookOpen size={17}/> افتح المصحف <ArrowLeft size={15}/></Link><Link className="quran-continue-link" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>{lastRead ? 'تابع من الآية' : 'عرض الآيات'}</Link></div></div>
       <div className="quran-intro-stats"><div><strong>١١٤</strong><span>سورة كريمة</span></div><i/><div><strong>٦٢٣٦</strong><span>آية مباركة</span></div></div>
     </div>
     <Link className="quran-practice-promo surface" to="/memorize"><span><Repeat2 size={21}/></span><div><strong>مساحة الحفظ والمراجعة</strong><small>حدّد الآيات، واختر قارئك، وكرّرها كما تحب</small></div><ChevronLeft size={18}/></Link>
@@ -91,7 +91,10 @@ export function QuranReader() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { chapters, getSurah, lastRead, setLastRead, copyText, notify, reciters, selectedReciterId, playSurah } = useApp();
+  const {
+    chapters, getSurah, lastRead, setLastRead, copyText, notify, reciters,
+    selectedReciterId, playSurah, playAyah, track, audioPlaying, toggleAudio, settings, updateSettings,
+  } = useApp();
   const number = Number(id);
   const chapter = chapters.find((item) => item.id === number);
   const rawAyah = Number(searchParams.get('ayah'));
@@ -99,10 +102,10 @@ export function QuranReader() {
   const requestedAyah = Number.isInteger(rawAyah) && rawAyah > 0 && rawAyah <= (chapter?.total_verses || 0) ? rawAyah : 1;
   const [verses, setVerses] = useState(null);
   const [error, setError] = useState(false);
-  const [fontSize, setFontSize] = useState(30);
+  const [fontSize, setFontSize] = useState(() => settings.quranFontSize || 30);
   const [openTafsir, setOpenTafsir] = useState(null);
-  const [tafsirEdition, setTafsirEdition] = useState(() => readEditionPreference('mr1-tafsir-edition', TAFSIR_EDITIONS, 'ar.muyassar'));
-  const [translationEdition, setTranslationEdition] = useState(() => readEditionPreference('mr1-translation-edition', TRANSLATION_EDITIONS));
+  const [tafsirEdition, setTafsirEdition] = useState(() => readEditionPreference('mr1-tafsir-edition', TAFSIR_EDITIONS, settings.defaultTafsir || 'ar.muyassar'));
+  const [translationEdition, setTranslationEdition] = useState(() => readEditionPreference('mr1-translation-edition', TRANSLATION_EDITIONS, settings.defaultTranslation || ''));
   const [tafsirCache, setTafsirCache] = useState({});
   const [translationCache, setTranslationCache] = useState({});
   const [tafsirRetry, setTafsirRetry] = useState(0);
@@ -113,13 +116,41 @@ export function QuranReader() {
   const translation = TRANSLATION_EDITIONS.find((item) => item.id === translationEdition);
 
   useEffect(() => { setOpenTafsir(null); }, [number]);
-  useEffect(() => { try { localStorage.setItem('mr1-tafsir-edition', tafsirEdition); } catch { /* storage unavailable */ } }, [tafsirEdition]);
-  useEffect(() => { try { localStorage.setItem('mr1-translation-edition', translationEdition); } catch { /* storage unavailable */ } }, [translationEdition]);
+  useEffect(() => {
+    try { localStorage.setItem('mr1-tafsir-edition', tafsirEdition); } catch { /* storage unavailable */ }
+  }, [tafsirEdition]);
+  useEffect(() => {
+    try { localStorage.setItem('mr1-translation-edition', translationEdition); } catch { /* storage unavailable */ }
+  }, [translationEdition]);
+
+  const changeFontSize = (delta) => {
+    setFontSize((prev) => {
+      const next = Math.min(46, Math.max(24, prev + delta));
+      updateSettings({ quranFontSize: next });
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!chapter || openTafsir === null || tafsirCache[tafsirKey]?.status === 'success') return undefined;
-    const controller = new AbortController();
     let active = true;
+
+    if (tafsirEdition === 'ar.muyassar') {
+      setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'loading' } }));
+      getLocalTafsirAyah(number, openTafsir)
+        .then((text) => {
+          if (!active) return;
+          if (typeof text === 'string' && text.length) {
+            setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'success', text, local: true } }));
+          } else {
+            setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'error' } }));
+          }
+        })
+        .catch(() => { if (active) setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'error' } })); });
+      return () => { active = false; };
+    }
+
+    const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8000);
     setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'loading' } }));
     fetch(`https://api.alquran.cloud/v1/ayah/${number}:${openTafsir}/${tafsirEdition}`, { signal: controller.signal })
@@ -132,7 +163,7 @@ export function QuranReader() {
       }).catch(() => { if (active) setTafsirCache((old) => ({ ...old, [tafsirKey]: { status: 'error' } })); })
       .finally(() => window.clearTimeout(timer));
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
-  }, [number, chapter, openTafsir, tafsirEdition, tafsirRetry]); // cache is consulted when the selection changes
+  }, [number, chapter, openTafsir, tafsirEdition, tafsirRetry]);
 
   useEffect(() => {
     if (!chapter || !translation || translationCache[translationKey]?.status === 'success') return undefined;
@@ -151,7 +182,7 @@ export function QuranReader() {
       }).catch(() => { if (active) setTranslationCache((old) => ({ ...old, [translationKey]: { status: 'error' } })); })
       .finally(() => window.clearTimeout(timer));
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
-  }, [number, chapter, translationEdition, translationRetry]); // cache is consulted when the selection changes
+  }, [number, chapter, translationEdition, translationRetry]);
 
   const showTafsir = (ayah) => setOpenTafsir((old) => old === ayah ? null : ayah);
 
@@ -183,17 +214,18 @@ export function QuranReader() {
   return <div className="inner-page reader-page">
     <div className="backline"><Link to="/quran"><ChevronRight size={17}/> كل السور</Link><span>القرآن الكريم / سورة {chapter.name}</span></div>
     <div className="reader-hero"><div className="reader-hero-ornament" aria-hidden="true"><Sparkles size={23}/></div><span>الْقُرْآنُ الْكَرِيمُ</span><h1>سورة {chapter.name}</h1><p>{chapter.type === 'meccan' ? 'مكية' : 'مدنية'} <i/> {toArabic(chapter.total_verses)} آية <i/> السورة {toArabic(chapter.id)}</p></div>
-    <div className="reader-toolbar surface"><div><button onClick={() => setFontSize((size) => Math.max(24, size - 2))} aria-label="تصغير الخط"><Minus size={17}/></button><span>حجم الخط</span><button onClick={() => setFontSize((size) => Math.min(46, size + 2))} aria-label="تكبير الخط"><Plus size={17}/></button></div><div><FavoriteButton favorite={{ key: `surah-${chapter.id}`, type: 'surah', surah: chapter.id }}/><button className="reader-listen" onClick={() => { if (reciter) playSurah(reciter, number); navigate('/listen'); }}><Headphones size={17}/> استمع للسورة</button></div></div>
-    <div className="reader-learning-options surface"><Link to={`/mushaf/${mushafPageForVerse(number, requestedAyah)}?surah=${number}&ayah=${requestedAyah}`}><BookOpen size={17}/> قراءة في المصحف</Link><label>ترجمة المعاني<select aria-label="ترجمة المعاني" value={translationEdition} onChange={(event) => setTranslationEdition(event.target.value)}><option value="">بدون ترجمة</option>{TRANSLATION_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><Link to={`/memorize?surah=${number}&from=${requestedAyah}&to=${requestedAyah}`}><Repeat2 size={17}/> الحفظ والتكرار</Link></div>
+    <div className="reader-toolbar surface"><div><button onClick={() => changeFontSize(-2)} aria-label="تصغير الخط"><Minus size={17}/></button><span>حجم الخط</span><button onClick={() => changeFontSize(2)} aria-label="تكبير الخط"><Plus size={17}/></button></div><div><FavoriteButton favorite={{ key: `surah-${chapter.id}`, type: 'surah', surah: chapter.id }}/><button className="reader-listen" onClick={() => { if (reciter) playSurah(reciter, number); navigate('/listen'); }}><Headphones size={17}/> استمع للسورة</button></div></div>
+    <div className="reader-learning-options surface"><Link to={`/mushaf/${mushafPageForVerse(number, requestedAyah)}?surah=${number}&ayah=${requestedAyah}`}><BookOpen size={17}/> قراءة في المصحف</Link><label>ترجمة المعاني<select aria-label="ترجمة المعاني" value={translationEdition} onChange={(event) => { const val = event.target.value; setTranslationEdition(val); updateSettings({ defaultTranslation: val }); }}><option value="">بدون ترجمة</option>{TRANSLATION_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><Link to={`/memorize?surah=${number}&from=${requestedAyah}&to=${requestedAyah}`}><Repeat2 size={17}/> الحفظ والتكرار</Link></div>
     {translation && <div className="translation-status" role="status">{translationCache[translationKey]?.status === 'success' ? <>ترجمة المعاني: {translation.label}</> : translationCache[translationKey]?.status === 'error' ? <>تعذّر تحميل الترجمة. <button onClick={() => setTranslationRetry((value) => value + 1)}>إعادة المحاولة</button></> : 'جارٍ تحميل ترجمة المعاني...'}</div>}
-    <div className="reader-hint"><Sparkles size={15}/> احفظ موضع قراءتك أو افتح التفسير بجوار أي آية.</div>
+    <div className="reader-hint"><Sparkles size={15}/> التفسير الميسّر متاح محليًا بدون إنترنت، أو اختر تفاسير أخرى أونلاين.</div>
     {error ? <EmptyState icon={BookOpen} title="تعذّر تحميل السورة" description="تحقق من اتصالك وأعد المحاولة."/> : !verses ? <div className="loading-panel">جارٍ تحميل آيات السورة...</div> : <div className="verse-list">{verses.map((verse) => {
       const marked = lastRead?.surah === number && lastRead?.ayah === verse.verse;
+      const isPlayingAyah = audioPlaying && track?.kind === 'ayah-single' && track?.surah === number && track?.ayah === verse.verse;
       return <article className={`ayah-card surface ${marked ? 'ayah-marked' : ''}`} id={`ayah-${verse.verse}`} key={verse.verse}>
-        <div className="ayah-meta"><SurahNumber number={verse.verse}/><div className="ayah-actions"><button aria-label={`تفسير الآية ${toArabic(verse.verse)}`} aria-expanded={openTafsir === verse.verse} title="تفسير الآية" onClick={() => showTafsir(verse.verse)}><BookText size={17}/></button><Link to={`/memorize?surah=${number}&from=${verse.verse}&to=${verse.verse}`} aria-label={`تكرار الآية ${toArabic(verse.verse)}`} title="تكرار الآية"><Repeat2 size={17}/></Link><button aria-label={`نسخ الآية ${toArabic(verse.verse)}`} title="نسخ الآية" onClick={() => copyText(`${verse.text} ۝ ${toArabic(verse.verse)} — سورة ${chapter.name}`)}><Copy size={16}/></button><button className={marked ? 'marked' : ''} aria-label="حفظ موضع القراءة" title="حفظ موضع القراءة" onClick={() => { setLastRead({ surah: number, ayah: verse.verse }); notify('تم حفظ موضع قراءتك'); }}>{marked ? <Check size={17}/> : <BookOpenCheck size={17}/>}</button><FavoriteButton favorite={{ key: `ayah-${number}-${verse.verse}`, type: 'ayah', surah: number, ayah: verse.verse }}/></div></div>
+        <div className="ayah-meta"><SurahNumber number={verse.verse}/><div className="ayah-actions"><button aria-label={`استماع للآية ${toArabic(verse.verse)}`} title="استماع للآية" onClick={() => isPlayingAyah ? toggleAudio() : playAyah(number, verse.verse)}>{isPlayingAyah ? <Pause size={16}/> : <Headphones size={16}/>}</button><button aria-label={`تفسير الآية ${toArabic(verse.verse)}`} aria-expanded={openTafsir === verse.verse} title="تفسير الآية" onClick={() => showTafsir(verse.verse)}><BookText size={17}/></button><Link to={`/memorize?surah=${number}&from=${verse.verse}&to=${verse.verse}`} aria-label={`تكرار الآية ${toArabic(verse.verse)}`} title="تكرار الآية"><Repeat2 size={17}/></Link><button aria-label={`نسخ الآية ${toArabic(verse.verse)}`} title="نسخ الآية" onClick={() => copyText(`${verse.text} ۝ ${toArabic(verse.verse)} — سورة ${chapter.name}`)}><Copy size={16}/></button><button className={marked ? 'marked' : ''} aria-label="حفظ موضع القراءة" title="حفظ موضع القراءة" onClick={() => { setLastRead({ surah: number, ayah: verse.verse }); notify('تم حفظ موضع قراءتك'); }}>{marked ? <Check size={17}/> : <BookOpenCheck size={17}/>}</button><FavoriteButton favorite={{ key: `ayah-${number}-${verse.verse}`, type: 'ayah', surah: number, ayah: verse.verse }}/></div></div>
         <p className="ayah-text quran-text" style={{ fontSize: `${fontSize}px` }}>{verse.text} <span className="ayah-end">﴿{toArabic(verse.verse)}﴾</span></p>
         {translation && translationCache[translationKey]?.status === 'success' && <p className="ayah-translation" lang={translation.lang} dir={translation.dir}>{translationCache[translationKey].verses[verse.verse - 1]}</p>}
-        {openTafsir === verse.verse && <div className="tafsir-panel"><div className="tafsir-heading"><BookText size={16}/><strong>{tafsir.label}</strong><span>{tafsir.author}</span></div><label className="tafsir-select">اختر التفسير<select aria-label="اختر التفسير" value={tafsirEdition} onChange={(event) => setTafsirEdition(event.target.value)}>{TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><div className="tafsir-body" aria-live="polite">{tafsirCache[tafsirKey]?.status === 'success' ? <p>{tafsirCache[tafsirKey].text}</p> : tafsirCache[tafsirKey]?.status === 'error' ? <p>تعذّر تحميل التفسير. تحقق من اتصالك بالإنترنت. <button onClick={() => setTafsirRetry((value) => value + 1)}>إعادة المحاولة</button></p> : <p>جارٍ تحميل التفسير...</p>}</div></div>}
+        {openTafsir === verse.verse && <div className="tafsir-panel"><div className="tafsir-heading"><BookText size={16}/><strong>{tafsir.label}</strong><span>{tafsir.id === 'ar.muyassar' ? 'محلي · يعمل بدون إنترنت' : tafsir.author}</span></div><label className="tafsir-select">اختر التفسير<select aria-label="اختر التفسير" value={tafsirEdition} onChange={(event) => { const val = event.target.value; setTafsirEdition(val); updateSettings({ defaultTafsir: val }); }}>{TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><div className="tafsir-body" aria-live="polite">{tafsirCache[tafsirKey]?.status === 'success' ? <p>{tafsirCache[tafsirKey].text}</p> : tafsirCache[tafsirKey]?.status === 'error' ? <p>تعذّر تحميل التفسير. تحقق من اتصالك بالإنترنت. <button onClick={() => setTafsirRetry((value) => value + 1)}>إعادة المحاولة</button></p> : <p>جارٍ تحميل التفسير...</p>}</div></div>}
       </article>;
     })}</div>}
     <div className="reader-pagination"><span>{chapter.id > 1 && <Link to={`/quran/${chapter.id - 1}`}><ChevronRight size={16}/> السورة السابقة</Link>}</span><Link to="/quran">فهرس السور</Link><span>{chapter.id < 114 && <Link to={`/quran/${chapter.id + 1}`}>السورة التالية <ChevronLeft size={16}/></Link>}</span></div>

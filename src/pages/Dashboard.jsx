@@ -8,7 +8,7 @@ import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { featuredReciterIds } from '../data';
 import { formatGregorian, toArabic } from '../lib';
-import { calmHearts, easeAfterHardship } from '../quotes';
+import { calmHearts, pickDailyInspiration, pickDailyVerse } from '../quotes';
 import { FavoriteButton, SectionHeading } from '../components/UI';
 import { PrayerTimesCard } from '../components/PrayerWidgets';
 
@@ -31,15 +31,18 @@ const dailyCategories = [
 ];
 
 export default function Dashboard() {
-  const { now, location, lastRead, chapters, adhkar, reciters, playSurah } = useApp();
+  const { now, location, lastRead, chapters, adhkar, reciters, playSurah, user, profile } = useApp();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const lastChapter = chapters.find((chapter) => chapter.id === lastRead?.surah) || chapters[0];
   const featured = featuredReciterIds.map((id) => reciters.find((reciter) => reciter.id === id)).filter(Boolean).slice(0, 4);
+  const dailyVerse = pickDailyVerse(now);
+  const dailyNote = pickDailyInspiration(now);
+  const displayName = user ? (profile?.displayName || '').trim() : '';
 
   return <div className="dashboard">
     <div className="welcome-row">
-      <div><div className="welcome-eyebrow"><span className="little-star">✳</span> أَهْلًا بِكَ فِي MR1</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ</h1><p>كل يوم فرصة جديدة لتقترب أكثر.</p></div>
+      <div><div className="welcome-eyebrow"><span className="little-star">✳</span> {displayName ? `أَهْلًا بِكَ يَا ${displayName}` : 'أَهْلًا بِكَ فِي MR1'}</div><h1>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ</h1><p>كل يوم فرصة جديدة لتقترب أكثر.</p></div>
       <div className="welcome-date"><span className="date-icon"><Sun size={19}/></span><div><small>اليوم</small><strong>{formatGregorian(now, location.timeZone)}</strong></div></div>
     </div>
 
@@ -57,15 +60,15 @@ export default function Dashboard() {
         <span className="hero-art-seal">✳<small>نُورٌ<br/>لِكُلِّ يَوْم</small></span>
         <span className="hero-art-tape"/>
       </div>
-      <div className="hero-bottomline" aria-hidden="true"><span>قُرْآنٌ · ذِكْرٌ · صَلَاةٌ</span><span>YOUR DAILY SPACE FOR GOOD <b>✳</b> 01 / 10</span></div>
+      <div className="hero-bottomline" aria-hidden="true"><span>قُرْآنٌ · ذِكْرٌ · صَلَاةٌ</span><span>{dailyNote}</span></div>
     </section>
 
     <section className="quick-section" aria-labelledby="spaces-heading">
       <div className="quick-top"><div><span>دَلِيلُ مَسَاحَاتِكَ <b> / 01</b></span><h2 id="spaces-heading">كل ما يُنير يومك <i>✳</i></h2></div><span className="quick-top-note">اختر وجهتك، وابدأ من هنا <span>↙</span></span></div>
       <div className="quick-grid">
         {quickLinks.map(({ title, description, to, art, icon: Icon }, index) => <Link key={title} to={to} className={`quick-card quick-card-${art}`}>
-          <span className="quick-card-index" aria-hidden="true">{String(index + 1).padStart(2, '0')} / MR1</span><span className="quick-arrow" aria-hidden="true"><ArrowUpLeft size={18}/></span>
-          <span className="quick-icon" aria-hidden="true"><Icon size={24} strokeWidth={1.7}/></span><span className="quick-copy"><strong>{title}</strong><small>{description}</small></span>
+          <span className="quick-card-top" aria-hidden="true"><span className="quick-icon"><Icon size={22} strokeWidth={1.7}/></span><span className="quick-arrow"><ArrowUpLeft size={16}/></span></span>
+          <span className="quick-copy"><span className="quick-card-index" aria-hidden="true">{String(index + 1).padStart(2, '0')} / MR1</span><strong>{title}</strong><small>{description}</small></span>
         </Link>)}
       </div>
     </section>
@@ -90,10 +93,10 @@ export default function Dashboard() {
         })}</div>
       </section>
       <section className="verse-card">
-        <div className="verse-card-top"><span><Sparkles size={15}/> آيَةٌ تَتَدَبَّرُهَا</span><FavoriteButton favorite={{ key: 'ayah-94-5', type: 'ayah', surah: 94, ayah: 5 }}/></div>
+        <div className="verse-card-top"><span><Sparkles size={15}/> آيَةُ الْيَوْمِ</span><FavoriteButton favorite={{ key: `ayah-${dailyVerse.surah}-${dailyVerse.ayah}`, type: 'ayah', surah: dailyVerse.surah, ayah: dailyVerse.ayah }}/></div>
         <div className="verse-ornament" aria-hidden="true"><Sparkles size={20}/></div>
-        <p>{easeAfterHardship}</p><small>سورة الشرح · الآية ٥</small>
-        <Link to="/quran/94?ayah=5">اقرأ السورة <ArrowLeft size={15}/></Link>
+        <p>{dailyVerse.text}</p><small>سورة {dailyVerse.surahName} · الآية {toArabic(dailyVerse.ayah)}</small>
+        <Link to={`/quran/${dailyVerse.surah}?ayah=${dailyVerse.ayah}`}>اقرأ السورة <ArrowLeft size={15}/></Link>
       </section>
     </div>
 
@@ -104,6 +107,6 @@ export default function Dashboard() {
       </button>)}</div>
     </section>
 
-    <div className="dashboard-bottom-note"><span>✳</span> وَاذْكُرْ رَبَّكَ إِذَا نَسِيتَ <span>✳</span></div>
+    <div className="dashboard-bottom-note"><span>✳</span> {dailyNote} <span>✳</span></div>
   </div>;
 }

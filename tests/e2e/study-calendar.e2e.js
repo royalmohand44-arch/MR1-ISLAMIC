@@ -97,19 +97,19 @@ test('local city search selects a city, persists it and sends its zone to monthl
   await page.getByRole('link', { name: /خطّط لشهرك/ }).click();
   await expect(page.getByRole('heading', { name: 'التقويم الهجري' })).toBeVisible();
   await expect(page.locator('.calendar-card-top')).toContainText('الزقازيق، مصر');
-  await expect(page.locator('.monthly-source')).toHaveText('مواقيت AlAdhan');
+  await expect(page.locator('.monthly-source')).toHaveText('مواقيت محدّثة');
   await expect.poll(() => prayerRequests.some((url) => url.includes('/calendar/2026/12') && url.includes(`latitude=${stored.latitude}`) && url.includes('timezonestring=Africa%2FCairo'))).toBe(true);
 });
 
-test('a failed city index can be retried without discarding the search term', async ({ page }) => {
+test('a failed city index can be retried without discarding the search term', async ({ page, context }) => {
   await mockApis(page);
   const pattern = '**/data/cities.json';
   const fail = (route) => route.fulfill({ status: 503, body: 'unavailable' });
-  await page.route(pattern, fail);
+  await context.route(pattern, fail);
   await page.goto('/#/prayer');
   await page.getByLabel('ابحث عن مدينة أخرى').fill('دبي');
   await expect(page.locator('.city-search-status')).toContainText('تعذّر تحميل قائمة المدن');
-  await page.unroute(pattern, fail);
+  await context.unroute(pattern, fail);
   await page.locator('.city-search-status').getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.locator('.city-results')).toContainText('دبي، الإمارات العربية المتحدة');
   await expect(page.getByLabel('ابحث عن مدينة أخرى')).toHaveValue('دبي');
@@ -121,7 +121,7 @@ test('calendar switches months and selected days; incomplete service data uses a
   await page.goto('/#/calendar');
   await expect(page.locator('.calendar-day')).toHaveCount(31);
   await expect(page.locator('.monthly-table-scroll tbody tr')).toHaveCount(31);
-  await expect(page.locator('.monthly-source')).toHaveText('مواقيت AlAdhan');
+  await expect(page.locator('.monthly-source')).toHaveText('مواقيت محدّثة');
   await expect(page.locator('.calendar-occasions')).toContainText('بداية رمضان');
   await page.locator('.calendar-day').nth(9).click();
   await expect(page.locator('.calendar-day').nth(9)).toHaveAttribute('aria-pressed', 'true');
@@ -145,7 +145,7 @@ test('tafsir and translation editions validate, retry and persist independently'
   await page.goto('/#/quran/1');
   const first = page.locator('#ayah-1');
   await first.getByRole('button', { name: 'تفسير الآية ١' }).click();
-  await expect(first.locator('.tafsir-body')).toContainText('تفسير تجريبي للاختبار');
+  await expect(first.locator('.tafsir-body')).toContainText('الفاتحة');
   await first.getByLabel('اختر التفسير').selectOption('ar.jalalayn');
   await expect(first.locator('.tafsir-heading')).toContainText('تفسير الجلالين');
   await expect(first.locator('.tafsir-body')).toContainText('تفسير تجريبي للاختبار');
@@ -189,12 +189,12 @@ test('hadith directory searches and filters outbound links without hosting hadit
   await mockApis(page);
   await page.goto('/#/library');
   await expect(page.locator('.library-book')).toHaveCount(8);
-  await expect(page.locator('.library-intro')).toContainText('موقعًا خارجيًا');
+  await expect(page.locator('.library-intro')).toContainText('روابط خارجية');
   await page.getByRole('button', { name: 'مختارات', exact: true }).click();
   await expect(page.locator('.library-book')).toHaveCount(2);
   await page.getByLabel('بحث في كتب الحديث').fill('النووي');
   await expect(page.locator('.library-book')).toHaveCount(2);
-  const link = page.getByRole('link', { name: /الأربعون النووية.*Sunnah.com/ });
+  const link = page.getByRole('link', { name: /الأربعون النووية/ });
   await expect(link).toHaveAttribute('href', 'https://sunnah.com/nawawi40');
   await expect(link).toHaveAttribute('target', '_blank');
   await page.getByLabel('بحث في كتب الحديث').fill('كتاب غير موجود');

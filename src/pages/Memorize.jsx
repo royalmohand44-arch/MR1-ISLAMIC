@@ -69,7 +69,7 @@ export default function Memorize() {
           <label>تكرار المقطع<select aria-label="تكرار المقطع" value={settings.cycles} onChange={(event) => setSettings((old) => ({ ...old, cycles: Number(event.target.value) }))}>{[1, 2, 3, 5, 10].map((number) => <option key={number} value={number}>{toArabic(number)} {number === 1 ? 'مرة' : 'مرات'}</option>)}</select></label>
         </div>
         <button className="button button-primary practice-start" onClick={() => startPractice(settings)}><Play size={17} fill="currentColor"/> {practice?.status === 'active' || practice?.status === 'error' ? 'بدء جلسة جديدة' : 'ابدأ التكرار'}</button>
-        <p className="practice-source">الصوت آيةً آية من <a href="https://alquran.cloud/cdn" target="_blank" rel="noreferrer">AlQuran Cloud</a>، ويحتاج إلى اتصال بالإنترنت. تُحفظ إعداداتك على هذا الجهاز فقط.</p>
+        <p className="practice-source">تُحفظ إعدادات الحفظ على جهازك تلقائيًا.</p>
       </section>
       <section className="practice-session surface" aria-labelledby="practice-session-title"><div className="practice-session-top"><span className="detail-kicker"><Sparkles size={14}/> خُطْوَةً بَعْدَ خُطْوَة</span><span className="practice-orbit"><Headphones size={26}/></span><h2 id="practice-session-title">وقتٌ مع القرآن</h2><p>استمع، ثم ردّد، وامنح حفظك الوقت الذي يستحقّه.</p></div>
         <div className="practice-live" role="status" aria-live="polite">
