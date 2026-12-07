@@ -17,6 +17,8 @@ test('install flow supports Android APK direct download, PWA prompt, and iPhone 
   const apkLink = homeInstall.getByRole('link', { name: 'تحميل تطبيق الأندرويد (APK)' });
   await expect(apkLink).toHaveAttribute('href', /\/releases\/download\/mobile-latest\/MR1-Islamic\.apk$/);
   await expect(apkLink).toHaveAttribute('download', 'MR1-Islamic.apk');
+  await expect(apkLink).not.toHaveAttribute('target', '_blank');
+  await expect(homeInstall).toContainText('موقّعة بصيغة Release');
 
   // Switch to iPhone / iPad tab on home card
   await homeInstall.getByRole('tab', { name: 'آيفون وآيباد (iOS)' }).click();
@@ -67,3 +69,52 @@ for (const theme of ['dark', 'light']) {
     }
   });
 }
+
+test('mobile viewports (320px and 360px) have zero horizontal overflow or overlapping interactive elements', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mr1-theme', 'dark');
+    localStorage.setItem('mr1-settings', JSON.stringify({ onboardingDone: true }));
+  });
+  await mockApis(page, { offline: true });
+
+  const routes = ['/', '/settings', '/account', '/prayer', '/listen', '/install'];
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const route of routes) {
+      await page.goto(`/#${route}`);
+      await page.evaluate(() => document.fonts.ready);
+      const result = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const overflow = document.documentElement.scrollWidth - vw;
+        const interactive = [...document.querySelectorAll('header a, header button, header form, nav a, nav button, main a, main button, main input, main select')].filter((el) => {
+          const s = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return s.display !== 'none' && s.visibility !== 'hidden' && rect.width > 1 && rect.height > 1 && !el.closest('.sr-only');
+        });
+        const collisions = [];
+        for (let i = 0; i < interactive.length; i += 1) {
+          const a = interactive[i];
+          const ra = a.getBoundingClientRect();
+          if (ra.left < -1 || ra.right > vw + 1) {
+            collisions.push({ kind: 'clip', el: a.className || a.tagName, left: Math.round(ra.left), right: Math.round(ra.right), vw });
+          }
+          for (let j = i + 1; j < interactive.length; j += 1) {
+            const b = interactive[j];
+            if (a.contains(b) || b.contains(a)) continue;
+            if ((a.classList?.contains('account-eye-btn') && b.id === 'account-password') || (b.classList?.contains('account-eye-btn') && a.id === 'account-password')) continue;
+            const aFixed = Boolean(a.closest('.bottom-nav-wrap, .mini-player, .topbar'));
+            const bFixed = Boolean(b.closest('.bottom-nav-wrap, .mini-player, .topbar'));
+            if (aFixed !== bFixed) continue;
+            const rb = b.getBoundingClientRect();
+            const ix = Math.max(0, Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left));
+            const iy = Math.max(0, Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top));
+            if (ix > 2 && iy > 2) collisions.push({ kind: 'overlap', a: a.className || a.tagName, b: b.className || b.tagName, ix, iy });
+          }
+        }
+        return { overflow, collisions };
+      });
+      expect(result.overflow, `overflow at ${route} (${width}px)`).toBeLessThanOrEqual(0);
+      expect(result.collisions, `collisions at ${route} (${width}px)`).toEqual([]);
+    }
+  }
+});

@@ -98,8 +98,6 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
             <a
               href={ANDROID_APK_URL}
               download="MR1-Islamic.apk"
-              target="_blank"
-              rel="noopener noreferrer"
               className="button button-primary"
             >
               <Download size={17} aria-hidden="true"/> تحميل تطبيق الأندرويد (APK)
@@ -122,7 +120,7 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
           )}
 
           <p className="install-note">
-            بعد تنزيل ملف <code>MR1-Islamic.apk</code> افتحه واختر <strong>تثبيت</strong> (قد يطلب أندرويد السماح بالتثبيت من المتصفح لأول مرة).
+            الحزمة موقّعة بصيغة Release رسمية (<code>MR1-Islamic.apk</code>). إذا عرض المتصفح رسالته المعتادة للملفات خارج المتجر («قد يكون الملف ضارًا»)، اختر <strong>تنزيل على أي حال</strong> ثم <strong>تثبيت</strong> (احذف أي نسخة تجربة سابقة قبل التثبيت)، أو ثبّته فورًا عبر زر <strong>PWA</strong> دون رسائل.
           </p>
         </div>
       ) : (
@@ -155,8 +153,6 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
             <a
               href={IOS_IPA_URL}
               download="MR1-Islamic-iOS-unsigned.ipa"
-              target="_blank"
-              rel="noopener noreferrer"
               className="button button-secondary"
             >
               <Download size={17} aria-hidden="true"/> تحميل حزمة iOS (.ipa)

@@ -21,7 +21,7 @@
 
 ### 1. البناء التلقائي والنشر المباشر عبر GitHub Actions
 عند الدفع إلى الفرع أو تشغيل الـ workflow يدويًا من تبويب **Actions -> Build Mobile Apps (Android APK & iOS)**:
-1. **Android (`android-apk` على Ubuntu):** يبني الويب (`npm run build`)، يزامن Capacitor (`npx cap sync android`)، ويُعد ملف `MR1-Islamic.apk` موقّعًا ومتحققًا عبر `apksigner verify` (باستخدام مفاتيح `ANDROID_KEYSTORE_*` إن وُجدت في أسرار المستودع، وإلا توقيع Gradle التلقائي الجاهز للتثبيت المباشر).
+1. **Android (`android-apk` على Ubuntu):** يبني الويب (`npm run build`)، يزامن Capacitor (`npx cap sync android`)، ثم يبني حزمة **Release** غير تصحيحية (`./gradlew assembleRelease`, `targetSdk 35`)، ويُجري محاذاة `zipalign -p 4` وتوقيع `apksigner` بمخططات `v1 + v2 + v3` والتحقق منه عبر `zipalign -c`, `apksigner verify`, و`aapt2 dump badging` لإخراج `MR1-Islamic.apk` (باستخدام أسرار `ANDROID_KEYSTORE_*` إن وُجدت، أو مفتاح Release موقّع باسم MR1 Islamic).
 2. **iOS (`ios-build` على macOS):** يبني الويب ويزامن `ios/` عبر Swift Package Manager (`CapApp-SPM`) ويُخرج حزمة `MR1-Islamic-iOS-unsigned.ipa`.
 3. **النشر المباشر للتحميل من الموقع (`publish-release`):** يحدّث إصدار GitHub Release العام `mobile-latest` بالملفين المباشرين:
    - `MR1-Islamic.apk` (رابط مباشر للتحميل على أندرويد دون الحاجة لحساب GitHub)

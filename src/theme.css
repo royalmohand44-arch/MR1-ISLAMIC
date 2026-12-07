@@ -11,23 +11,28 @@ html[data-theme='light'] { color-scheme: light; }
 .theme-toggle:hover { background: #efe8da; }
 .topbar { padding-top: env(safe-area-inset-top); }
 @media (max-width: 560px) {
-  .theme-toggle { width: 44px; height: 44px; min-height: 44px; padding: 0; }
+  .theme-toggle { width: 38px; min-width: 38px; height: 38px; min-height: 38px; padding: 0; }
   .theme-toggle span { display: none; }
-  .header-favorite, .header-settings, .header-account { width: 44px; height: 44px; }
-  .global-search { height: 44px; }
-  .global-search-wrap { flex: 1 1 80px; min-width: 0; }
+  .header-favorite, .header-settings, .header-account { width: 38px; min-width: 38px; height: 38px; }
+  .global-search { height: 38px; }
+  .global-search-wrap { flex: 1 1 88px; min-width: 68px; }
 }
 @media (max-width: 355px) {
-  .theme-toggle, .header-favorite, .header-settings, .header-account { width: 40px; min-width: 40px; height: 42px; min-height: 42px; padding: 0; }
-  .global-search-wrap { flex: 1 1 48px; min-width: 48px; }
+  .theme-toggle, .header-favorite, .header-settings, .header-account { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; }
+  .global-search-wrap { flex: 1 1 64px; min-width: 58px; }
+  .global-search { height: 36px; }
 }
+html, body, #root, .app-shell, .app-main { max-width: 100%; overflow-x: clip; }
+.page-content { min-width: 0; max-width: 100%; }
+.dashboard-main-grid > *, .dashboard-lower-grid > *, .account-grid > *, .practice-layout > *, .calendar-layout > * { min-width: 0; }
 @supports (padding-left: max(1px, 1px)) {
   @media (max-width: 560px) {
-    .topbar { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+    .topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
     .app-shell:not(.immersive-layout) .page-content { padding-left: max(15px, env(safe-area-inset-left)); padding-right: max(15px, env(safe-area-inset-right)); }
   }
   @media (max-width: 355px) {
     .topbar { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+    .app-shell:not(.immersive-layout) .page-content { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
   }
 }
 
