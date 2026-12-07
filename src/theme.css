@@ -293,6 +293,19 @@ html[data-theme='dark'] .account-sync-time { color: var(--night-muted); }
 html[data-theme='dark'] .account-summary-list li { background: #29292c; border-color: #4c4846; }
 html[data-theme='dark'] .account-summary-list span { color: var(--night-muted); }
 html[data-theme='dark'] .account-summary-list strong { color: var(--night-text); }
+
+/* Install card & /install page dark mode */
+html[data-theme='dark'] .install-card-icon, html[data-theme='dark'] .install-feature-icon { color: var(--night-accent); background: #3b352f; border-color: #6f6253; }
+html[data-theme='dark'] .install-eyebrow { color: var(--night-accent); }
+html[data-theme='dark'] :is(.install-card-head p, .install-note, .install-feature-box p) { color: var(--night-muted); }
+html[data-theme='dark'] .install-tabs { background: #232326; border-color: #4a4749; }
+html[data-theme='dark'] .install-tabs button { color: #dcd6ce; }
+html[data-theme='dark'] .install-tabs button.active { color: #201b16; background: var(--night-action); }
+html[data-theme='dark'] .install-highlights span { color: #d8f2e4; background: #21372c; border-color: #48735e; }
+html[data-theme='dark'] .install-steps { background: #262528; border-color: #4d4947; color: var(--night-text); }
+html[data-theme='dark'] .install-step-icon { color: var(--night-accent); background: #3b352e; }
+html[data-theme='dark'] .install-note code { background: #312f33; color: #ebd6b2; }
+html[data-theme='dark'] .install-feature-box h3 { color: var(--night-text); }
 html[data-theme='light'] .mushaf-paper { color: #262422; }
 html[data-theme='light'] :is(.mushaf-text-line, .mushaf-basmala) { color: #252321; }
 html[data-theme='light'] .mushaf-paper-header { color: #635d56; }

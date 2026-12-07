@@ -11,6 +11,7 @@ import { formatGregorian, toArabic } from '../lib';
 import { calmHearts, pickDailyInspiration, pickDailyVerse } from '../quotes';
 import { FavoriteButton, SectionHeading } from '../components/UI';
 import { PrayerTimesCard } from '../components/PrayerWidgets';
+import InstallAppCard from '../components/InstallAppCard';
 
 const quickLinks = [
   { title: 'القرآن الكريم', description: 'تلاوة وتدبّر', to: '/quran', art: 'quran', icon: BookOpen },
@@ -106,6 +107,8 @@ export default function Dashboard() {
         <span className={`reciter-avatar avatar-${index}`}><Headphones size={21}/></span><span className="reciter-copy"><strong>{reciter.name}</strong><small>سورة الفاتحة · تلاوة مرتلة</small></span><span className="reciter-play"><Play size={14} fill="currentColor"/></span>
       </button>)}</div>
     </section>
+
+    <InstallAppCard variant="home" showPageLink/>
 
     <div className="dashboard-bottom-note"><span>✳</span> {dailyNote} <span>✳</span></div>
   </div>;

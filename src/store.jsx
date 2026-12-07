@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhkar, chapters, fallbackReciters, juzs } from './data';
@@ -24,6 +25,7 @@ import {
   checkDueWebTriggers, getPermissionStates, playAdhanSound,
   requestNotificationPermission, scheduleAppNotifications, showInstantNotification, stopAdhanSound,
 } from './notifications';
+import { isNativeOrInstalledApp } from './install';
 
 const AppContext = createContext(null);
 
@@ -104,6 +106,8 @@ export function AppProvider({ children }) {
   const [audioDownloading, setAudioDownloading] = useState({});
   const [adhanPlaying, setAdhanPlaying] = useState(false);
   const [activeAlert, setActiveAlert] = useState(null);
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [appInstalled, setAppInstalled] = useState(() => isNativeOrInstalledApp());
 
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -123,6 +127,45 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     getPermissionStates().then(setPermissions).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onBeforeInstall = (event) => {
+      event.preventDefault();
+      setInstallPromptEvent(event);
+    };
+    const onAppInstalled = () => {
+      setInstallPromptEvent(null);
+      setAppInstalled(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return undefined;
+    let listener = null;
+    CapApp.addListener('backButton', ({ canGoBack }) => {
+      const hash = window.location.hash || '#/';
+      const atHome = hash === '' || hash === '#' || hash === '#/';
+      if (canGoBack && !atHome) {
+        window.history.back();
+        return;
+      }
+      if (!atHome) {
+        window.location.hash = '#/';
+        return;
+      }
+      CapApp.exitApp().catch(() => {});
+    }).then((handle) => { listener = handle; }).catch(() => {});
+    return () => {
+      listener?.remove?.().catch?.(() => {});
+    };
   }, []);
 
   useEffect(() => {
@@ -837,6 +880,23 @@ export function AppProvider({ children }) {
     }
   }, [user?.id, online, notify]);
 
+  const promptPwaInstall = useCallback(async () => {
+    if (!installPromptEvent) return 'unavailable';
+    try {
+      await installPromptEvent.prompt();
+      const choice = await installPromptEvent.userChoice;
+      if (choice?.outcome === 'accepted') {
+        setInstallPromptEvent(null);
+        setAppInstalled(true);
+        notify('تم تثبيت MR1 Islamic على جهازك');
+        return 'accepted';
+      }
+      return 'dismissed';
+    } catch {
+      return 'unavailable';
+    }
+  }, [installPromptEvent, notify]);
+
   const value = {
     online, now, hijriDate, location, setLocation, locationBusy, locate, methodId, setMethodId, currentMethod,
     timings, tomorrowTimings, nextPrayer, prayerSource: isLivePrayer ? 'live' : apiPrayer.status === 'loading' ? 'loading' : 'offline',
@@ -850,6 +910,7 @@ export function AppProvider({ children }) {
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     offlineAudio, audioDownloading, downloadSurahAudio, removeOfflineAudioItem, clearOfflineAudio,
     adhanPlaying, previewAdhan, stopAdhan, activeAlert, dismissAlert,
+    canPromptPwaInstall: Boolean(installPromptEvent), appInstalled, promptPwaInstall,
     user, profile, authReady, syncStatus, lastSyncedAt,
     signInWithEmail, signUpWithEmail, signOutAccount, updateDisplayName, syncNow,
     notify, copyText,

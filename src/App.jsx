@@ -20,6 +20,7 @@ const CalendarPage = lazy(() => import('./pages/Calendar'));
 const Library = lazy(() => import('./pages/Library'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Account = lazy(() => import('./pages/Account'));
+const Install = lazy(() => import('./pages/Install'));
 
 function MushafOfflineGate() {
   return <div className="mushaf-invalid">
@@ -72,6 +73,7 @@ export default function App() {
     <Route path="library" element={<Library/>}/>
     <Route path="settings" element={<Settings/>}/>
     <Route path="account" element={<Account/>}/>
+    <Route path="install" element={<Install/>}/>
     <Route path="*" element={<Dashboard/>}/>
   </Route></Routes></AppProvider></HashRouter>;
 }
