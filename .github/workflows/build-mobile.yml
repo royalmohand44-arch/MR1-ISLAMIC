@@ -10,6 +10,13 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+env:
+  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://iszalbrvdiykfyyugrgm.supabase.co' }}
+  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_8vMyTUjFQNllmXQJuNWcPA_xXnUKM-y' }}
+
 jobs:
   android-apk:
     name: Build Android APK
@@ -54,11 +61,37 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease
 
+      - name: Prepare signed distributable MR1-Islamic.apk
+        run: |
+          mkdir -p android/dist-apk
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ] && [ -n "$BUILD_TOOLS_DIR" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > /tmp/release.keystore
+            "$BUILD_TOOLS_DIR/zipalign" -f -p 4 \
+              android/app/build/outputs/apk/release/app-release-unsigned.apk \
+              /tmp/app-release-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks /tmp/release.keystore \
+              --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+              --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}" \
+              --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" \
+              --out android/dist-apk/MR1-Islamic.apk \
+              /tmp/app-release-aligned.apk
+            rm -f /tmp/release.keystore /tmp/app-release-aligned.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk android/dist-apk/MR1-Islamic.apk
+          fi
+          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/apksigner" ]; then
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs android/dist-apk/MR1-Islamic.apk
+          fi
+          ls -lh android/dist-apk/MR1-Islamic.apk
+
       - name: Upload Android APK Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mr1-islamic-android-apks
           path: |
+            android/dist-apk/MR1-Islamic.apk
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/apk/release/*.apk
           retention-days: 30
@@ -107,3 +140,60 @@ jobs:
           name: mr1-islamic-ios-unsigned
           path: ios/MR1-Islamic-iOS-unsigned.ipa
           retention-days: 30
+
+  publish-release:
+    name: Publish Direct Download Release
+    needs: [android-apk, ios-build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mr1-islamic-android-apks
+          path: release-assets/android
+
+      - name: Download iOS IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mr1-islamic-ios-unsigned
+          path: release-assets/ios
+
+      - name: Locate direct APK & IPA files
+        run: |
+          mkdir -p release-assets/final
+          cp "$(find release-assets/android -name 'MR1-Islamic.apk' | head -n 1)" release-assets/final/MR1-Islamic.apk
+          cp "$(find release-assets/ios -name 'MR1-Islamic-iOS-unsigned.ipa' | head -n 1)" release-assets/final/MR1-Islamic-iOS-unsigned.ipa
+          ls -lh release-assets/final/
+
+      - name: Publish mobile-latest GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          NOTES="تطبيق MR1 Islamic الجاهز للتحميل المباشر (Android APK + iOS Unsigned IPA). آخر بناء من الكوميت ${COMMIT_SHA}."
+          if gh release view mobile-latest --repo "$GITHUB_REPO" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPO/git/refs/tags/mobile-latest" -f sha="$COMMIT_SHA" -F force=true || true
+            gh release upload mobile-latest \
+              release-assets/final/MR1-Islamic.apk \
+              release-assets/final/MR1-Islamic-iOS-unsigned.ipa \
+              --repo "$GITHUB_REPO" \
+              --clobber
+            gh release edit mobile-latest \
+              --repo "$GITHUB_REPO" \
+              --title "MR1 Islamic Mobile (Android APK & iOS)" \
+              --notes "$NOTES" \
+              --latest
+          else
+            gh release create mobile-latest \
+              release-assets/final/MR1-Islamic.apk \
+              release-assets/final/MR1-Islamic-iOS-unsigned.ipa \
+              --repo "$GITHUB_REPO" \
+              --target "$COMMIT_SHA" \
+              --title "MR1 Islamic Mobile (Android APK & iOS)" \
+              --notes "$NOTES" \
+              --latest
+          fi

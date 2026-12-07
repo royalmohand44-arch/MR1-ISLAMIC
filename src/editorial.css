@@ -605,3 +605,39 @@ html[data-theme='dark'] .target-setting > strong { color: #e8e4dc; }
   .account-card { padding: 17px; }
   .account-tabs button { font-size: 12px; }
 }
+
+/* Mobile App Install Card & /install page */
+.install-card { padding: 24px; display: grid; gap: 18px; }
+.install-card-home { margin: 22px 0 8px; }
+.install-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.install-card-title-wrap { display: flex; align-items: flex-start; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.install-card-icon { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; color: #2f4b3e; background: #ede6d8; border: 1px solid #d5cab6; }
+.install-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #6e5938; margin-bottom: 4px; }
+.install-card-head h2 { margin: 0 0 5px; font-size: 20px; line-height: 1.35; }
+.install-card-head p { margin: 0; font-size: 13px; line-height: 1.65; color: #5b5349; }
+.install-tabs { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 14px; background: #f2ece0; border: 1px solid #d9d0c0; flex: 0 1 auto; }
+.install-tabs button { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #4c443a; background: transparent; white-space: nowrap; transition: background-color .18s ease, color .18s ease; }
+.install-tabs button.active { color: #fffdf7; background: #2f4b3e; }
+.install-panel { display: grid; gap: 15px; }
+.install-highlights { display: flex; flex-wrap: wrap; gap: 10px; }
+.install-highlights span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #264839; background: #edf5f0; border: 1px solid #bdd4c7; }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.install-steps { list-style: decimal inside; margin: 0; padding: 14px 16px; border-radius: 14px; background: #f8f4ea; border: 1px solid #e1d9c9; display: grid; gap: 10px; font-size: 13px; line-height: 1.7; color: #363028; }
+.install-steps li { display: flex; align-items: flex-start; gap: 9px; }
+.install-step-icon { width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #2f4b3e; background: #e8e0cf; margin-top: 2px; }
+.install-note { margin: 0; font-size: 12px; line-height: 1.7; color: #5b5349; }
+.install-note code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #f0e9da; color: #3b3226; }
+.install-features-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.install-feature-box { padding: 20px; display: grid; gap: 10px; align-content: start; }
+.install-feature-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #2f4b3e; background: #ede6d8; border: 1px solid #d5cab6; }
+.install-feature-box h3 { margin: 0; font-size: 16px; }
+.install-feature-box p { margin: 0; font-size: 13px; line-height: 1.65; color: #5b5349; }
+.install-footer-links { margin-top: 16px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+@media (max-width: 900px) {
+  .install-features-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .install-card { padding: 17px; }
+  .install-tabs { width: 100%; }
+  .install-tabs button { padding: 0 8px; white-space: normal; line-height: 1.25; }
+}

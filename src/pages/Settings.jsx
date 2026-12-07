@@ -13,6 +13,7 @@ import { formatBytesArabic } from '../offline';
 import { showInstantNotification } from '../notifications';
 import { PageHeading } from '../components/UI';
 import CitySearch from '../components/CitySearch';
+import InstallAppCard from '../components/InstallAppCard';
 
 const ADHKAR_SCHEDULES = [
   { key: 'morning', label: 'أذكار الصباح', hint: 'تنبيه يومي في بداية اليوم' },
@@ -340,6 +341,10 @@ export default function Settings() {
           </div>
         </div>
       </section>
+
+      <div className="settings-card-wide" id="install-app">
+        <InstallAppCard variant="settings" showPageLink/>
+      </div>
     </div>
   </div>;
 }

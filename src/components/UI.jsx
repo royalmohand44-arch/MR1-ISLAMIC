@@ -29,8 +29,11 @@ const toolLinks = [
   { to: '/account', label: 'الحساب والمزامنة', icon: User },
 ];
 
-const routeLabel = (path) => [...mainLinks, ...toolLinks]
-  .find((item) => item.to === '/' ? path === '/' : path === item.to || path.startsWith(`${item.to}/`))?.label || 'الرئيسية';
+const routeLabel = (path) => {
+  if (path === '/install') return 'تثبيت التطبيق';
+  return [...mainLinks, ...toolLinks]
+    .find((item) => item.to === '/' ? path === '/' : path === item.to || path.startsWith(`${item.to}/`))?.label || 'الرئيسية';
+};
 
 export function Brand({ compact = false }) {
   return <Link to="/" className={`brand ${compact ? 'brand-compact' : ''}`} aria-label="MR1 ISLAMIC — الرئيسية">
@@ -116,7 +119,7 @@ export function Footer() {
   return <footer className="footer">
     <div className="footer-top">
       <div className="footer-intro"><Brand/><p>رفيقُك اليوميُّ للقرآن والذكر والصلاة.</p></div>
-      <div className="footer-explore"><strong>أقسام سريعة</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/settings">الإعدادات</Link></div>
+      <div className="footer-explore"><strong>أقسام سريعة</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/install">تطبيق الجوال</Link><Link to="/settings">الإعدادات</Link></div>
       <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noopener noreferrer" aria-label="حسابنا على إنستغرام (يفتح في نافذة جديدة)" title="حسابنا على إنستغرام">
         <Instagram size={22} aria-hidden="true"/>
       </a>
@@ -213,7 +216,7 @@ export function SectionHeading({ eyebrow, title, subtitle, to, action = 'عرض 
 
 const sectionNumbers = {
   quran: '01', mushaf: '01', memorize: '02', adhkar: '03', prayer: '04',
-  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10', settings: '11',
+  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10', settings: '11', account: '12', install: '13',
 };
 
 export function PageHeading({ eyebrow, title, description, icon: Icon, children }) {

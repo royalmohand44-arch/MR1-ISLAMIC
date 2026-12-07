@@ -19,10 +19,19 @@
 
 ## بناء ملف Android APK تلقائيًا أو محليًا
 
-### 1. البناء التلقائي عبر GitHub Actions
+### 1. البناء التلقائي والنشر المباشر عبر GitHub Actions
 عند الدفع إلى الفرع أو تشغيل الـ workflow يدويًا من تبويب **Actions -> Build Mobile Apps (Android APK & iOS)**:
-1. **Android (`android-apk` على Ubuntu):** يبني الويب (`npm run build`)، يزامن Capacitor (`npx cap sync android`)، وينتج ملفي `app-debug.apk` (جاهز للتثبيت المباشر للاختبار) و`app-release-unsigned.apk` ضمن حزمة **Artifacts** باسم `mr1-islamic-android-apks`.
-2. **iOS (`ios-build` على macOS):** يبني الويب ويزامن `ios/` عبر Swift Package Manager (`CapApp-SPM`) ويُخرج حزمة `MR1-Islamic-iOS-unsigned.ipa` في **Artifacts** باسم `mr1-islamic-ios-unsigned` (جاهزة للتوقيع عبر Xcode / TestFlight أو أدوات التثبيت الموقّعة).
+1. **Android (`android-apk` على Ubuntu):** يبني الويب (`npm run build`)، يزامن Capacitor (`npx cap sync android`)، ويُعد ملف `MR1-Islamic.apk` موقّعًا ومتحققًا عبر `apksigner verify` (باستخدام مفاتيح `ANDROID_KEYSTORE_*` إن وُجدت في أسرار المستودع، وإلا توقيع Gradle التلقائي الجاهز للتثبيت المباشر).
+2. **iOS (`ios-build` على macOS):** يبني الويب ويزامن `ios/` عبر Swift Package Manager (`CapApp-SPM`) ويُخرج حزمة `MR1-Islamic-iOS-unsigned.ipa`.
+3. **النشر المباشر للتحميل من الموقع (`publish-release`):** يحدّث إصدار GitHub Release العام `mobile-latest` بالملفين المباشرين:
+   - `MR1-Islamic.apk` (رابط مباشر للتحميل على أندرويد دون الحاجة لحساب GitHub)
+   - `MR1-Islamic-iOS-unsigned.ipa`
+
+## التثبيت مباشرة من الموقع (`/#/install`)
+
+يوفر الموقع بطاقة تثبيت في **الرئيسية** و**الإعدادات** وصفحة مخصصة على `/#/install`:
+- **أندرويد:** تحميل ملف `MR1-Islamic.apk` مباشرة بنقرة واحدة، مع دعم التثبيت الفوري كتطبيق ويب (PWA) عبر `beforeinstallprompt`.
+- **آيفون وآيباد (iOS):** شرح فوري للتثبيت الرسمي عبر **Safari ← مشاركة ← إضافة إلى الصفحة الرئيسية** مع زر نسخ الرابط، بالإضافة إلى خيار تحميل حزمة `.ipa` للتثبيت الجانبي (Xcode / AltStore / Sideloadly).
 
 ### 2. البناء محليًا على Android Studio
 ```bash
