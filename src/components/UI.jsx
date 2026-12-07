@@ -2,10 +2,12 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Pause, Play, Repeat2, Search, Sparkles,
+  Clock3, Compass, Headphones, Home, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Sparkles, Sun,
 } from 'lucide-react';
 import { useApp } from '../store';
+import { useTheme } from '../theme';
 import { formatAudioTime, normalizeArabic, toArabic } from '../lib';
+import { mushafSurahLink } from '../mushaf';
 
 const mainLinks = [
   { to: '/', label: 'الرئيسية', icon: Home, end: true },
@@ -44,7 +46,7 @@ function GlobalSearch() {
   const results = useMemo(() => {
     if (!normalized) return [];
     const surahs = chapters.filter((item) => normalizeArabic(`${item.name} ${item.transliteration} ${item.id}`).includes(normalized)).slice(0, 4)
-      .map((item) => ({ key: `s-${item.id}`, title: `سورة ${item.name}`, subtitle: `${toArabic(item.total_verses)} آية`, link: `/quran/${item.id}`, icon: BookOpen }));
+      .map((item) => ({ key: `s-${item.id}`, title: `سورة ${item.name}`, subtitle: `${toArabic(item.total_verses)} آية`, link: mushafSurahLink(item.id), icon: BookOpen }));
     const categories = adhkar.filter((item) => normalizeArabic(item.category).includes(normalized)).slice(0, 3)
       .map((item) => ({ key: `d-${item.id}`, title: item.category, subtitle: 'الأذكار والأدعية', link: `/adhkar/${item.id}`, icon: Sparkles }));
     return [...surahs, ...categories];
@@ -75,6 +77,14 @@ function GlobalSearch() {
   </div>;
 }
 
+export function ThemeToggle({ inReader = false }) {
+  const { theme, toggleTheme } = useTheme();
+  const themeAction = theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الداكن';
+  return <button type="button" className={`theme-toggle ${inReader ? 'theme-toggle-reader' : ''}`} onClick={toggleTheme} aria-label={themeAction} title={themeAction}>
+    {theme === 'dark' ? <Sun size={19} aria-hidden="true"/> : <Moon size={19} aria-hidden="true"/>}<span>{theme === 'dark' ? 'نهاري' : 'داكن'}</span>
+  </button>;
+}
+
 function Topbar() {
   const { hijriDate } = useApp();
   const route = useLocation();
@@ -84,6 +94,7 @@ function Topbar() {
       <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'نور يومك يبدأ هنا' : label}</strong></div></div>
       <div className="topbar-actions">
         <GlobalSearch/>
+        <ThemeToggle/>
         <Link to="/favorites" className="header-favorite" aria-label="المفضلة"><Bookmark size={19}/></Link>
         <div className="topbar-date" title="التاريخ الهجري تقريبي وقد يختلف حسب الرؤية"><CalendarDays size={17}/><span>{hijriDate}</span></div>
       </div>
@@ -102,7 +113,7 @@ export function Footer() {
       </a>
     </div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b> <span className="footer-dot">✳</span> صُنع ليكون الخير أقرب إليك</span>
-      <div className="footer-legal">النص القرآني © 2007–2021 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="https://github.com/risan/quran-json" target="_blank" rel="noreferrer">Quran JSON</a> · <a href="/licenses/Quran-JSON-CC-BY-SA-4.0.txt" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></div>
+      <div className="footer-legal">النص القرآني © 2007–2026 <a href="https://tanzil.net" target="_blank" rel="noreferrer">Tanzil Project</a> · <a href="https://tanzil.net/docs/text_license" target="_blank" rel="noreferrer">CC BY 3.0</a> · <a href="/licenses/PROJECT-NOTICES.txt" target="_blank" rel="noreferrer">الحقوق والتراخيص</a></div>
     </div>
   </footer>;
 }
@@ -167,20 +178,20 @@ function MiniPlayer() {
 export function Layout() {
   const route = useLocation();
   const { track } = useApp();
+  const immersive = route.pathname === '/mushaf' || route.pathname.startsWith('/mushaf/');
   const showMiniPlayer = track && route.pathname !== '/listen' && !(route.pathname === '/memorize' && track.kind === 'ayah');
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.title = route.pathname === '/' ? 'MR1 Islamic | مساحتك الإيمانية' : `${routeLabel(route.pathname)} | MR1 Islamic`;
   }, [route.pathname]);
-  return <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''}`}>
+  return <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''} ${immersive ? 'immersive-layout' : ''}`}>
     <button className="skip-link" onClick={() => document.getElementById('main-content')?.focus()}>تخطَّ إلى المحتوى</button>
     <div className="app-main">
-      <Topbar/>
+      {!immersive && <Topbar/>}
       <main id="main-content" className="page-content" tabIndex={-1}><Suspense fallback={<div className="loading-panel">جارٍ تجهيز الصفحة...</div>}><Outlet/></Suspense></main>
-      <Footer/>
+      {!immersive && <Footer/>}
     </div>
-    <MiniPlayer/>
-    <BottomNav/>
+    {!immersive && <><MiniPlayer/><BottomNav/></>}
   </div>;
 }
 

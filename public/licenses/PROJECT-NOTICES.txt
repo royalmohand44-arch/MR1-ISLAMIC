@@ -1,0 +1,36 @@
+MR1 Islamic — third-party notices
+
+Quran text: Tanzil Quran Text (Uthmani, Version 1.1), Copyright (C) 2007–2026
+Tanzil Project. CC BY 3.0; redistribution of the text is permitted only
+verbatim. The original text and its complete notice are in
+/data/quran-uthmani.txt. https://tanzil.net/ https://tanzil.net/docs/text_license
+
+Surah, juz and page index: Quran JSON by Risan Bagja Pradana and contributors,
+CC BY-SA 4.0. https://github.com/risan/quran-json
+The license is available at /licenses/Quran-JSON-CC-BY-SA-4.0.txt.
+
+Mushaf line metadata: adapted from quran-madina-html 2.2.2, by Tarek Eldeeb,
+based on DigitalKhatt's Madina 1405H layout by Amine Anane, sponsored by
+Tarteel. Waqf General Public License 2.0. Attribution, changes, links and
+regeneration instructions: /licenses/MUSHAF-LAYOUT-SOURCE.txt.
+
+Mushaf font: QMH New Madina, a modified DigitalKhatt font by Amine Anane,
+sponsored by Tarteel and adapted by quran-madina-html, SIL OFL 1.1.
+Copyright and full license: /licenses/QMH-MADINA-OFL.txt. Two Quranic signs
+missing from that font are displayed using the Amiri Quran font, also under
+SIL OFL 1.1; see /licenses/Amiri-Quran-OFL.txt.
+
+Adhkar: the source data repository does not declare a redistribution license.
+Permission or a suitable replacement is needed before public or commercial
+reliance. The texts have not all received an independent scholarly review.
+Details, corrections and references: /licenses/ADHKAR-SOURCE.txt.
+
+City data: GeoNames, CC BY 4.0. Details: /licenses/GEONAMES-SOURCE.txt.
+The remaining bundled font licenses are available in /licenses/.
+
+On-demand tafsir, translations and verse audio are provided by AlQuran Cloud
+(https://alquran.cloud/); the selected authors, translators and reciters are
+identified in the interface. Provider credits: https://alquran.cloud/credits.
+Prayer times use AlAdhan (https://aladhan.com/); surah recitations use
+MP3Quran (https://www.mp3quran.net/). Availability and rights remain with the
+respective providers and creators.

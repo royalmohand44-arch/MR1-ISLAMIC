@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, dhikrItemPeriod, dhikrProgressKey, dhikrTracking, displayDhikrText, findNextPrayer, formatTime, getMoshaf, normalizeArabic, qiblaBearing, surahAvailable } from '../lib';
 import { fallbackReciters } from '../data';
+import { parseTanzilText } from '../quranText';
 
 describe('Islamic content and search', () => {
   it('contains the complete Quran and all supplied adhkar categories', () => {
     const chapters = JSON.parse(readFileSync('src/content/chapters.json', 'utf8')).chapters;
-    const quran = JSON.parse(readFileSync('public/data/quran-uthmani.json', 'utf8'));
+    const quran = parseTanzilText(readFileSync('public/data/quran-uthmani.txt', 'utf8'), chapters);
     const adhkar = JSON.parse(readFileSync('src/content/adhkar.json', 'utf8'));
     expect(chapters).toHaveLength(114);
     expect(Object.values(quran).reduce((sum, verses) => sum + verses.length, 0)).toBe(6236);
@@ -18,7 +19,7 @@ describe('Islamic content and search', () => {
   });
   it('preserves the downloaded source files verbatim', () => {
     const files = {
-      'public/data/quran-uthmani.json': 'adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761',
+      'public/data/quran-uthmani.txt': 'aa0bf9278a177a12e6d9bef621ce37a1d24fa35168b5ae9c13ebcbe01e3686cf',
       'src/content/chapters.json': '5b18adae945fcb6f9fbb865dd7dc596f89a63607a4e6617ca9e37f7f10d3386b',
       'src/content/adhkar.json': 'ee0df147cc9fdcbc8bed542703ba2d43f70329baa4d8ee7a99adf7929112a65f',
     };

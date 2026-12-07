@@ -3,14 +3,16 @@ import { adhkar, chapters, fallbackReciters, juzs } from './data';
 import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer, formatHijri, getMoshaf, localDayKey, METHODS, toArabic } from './lib';
 import { validStoredCity } from './cities';
 import { createPracticeSession, nextPracticeStep, practiceAudioUrl } from './practice';
+import { parseTanzilText, verifyTanzilText } from './quranText';
+import { DEFAULT_TASBIH, normalizeDhikrProgress, normalizeFavorites, normalizeLastRead, normalizePrayerMethod, normalizeTasbih } from './persistedState';
 
 const AppContext = createContext(null);
 
-function useStoredState(key, initial) {
+function useStoredState(key, initial, normalize = (value) => value) {
   const [value, setValue] = useState(() => {
     try {
       const saved = localStorage.getItem(key);
-      return saved === null ? (typeof initial === 'function' ? initial() : initial) : JSON.parse(saved);
+      return saved === null ? (typeof initial === 'function' ? initial() : initial) : normalize(JSON.parse(saved));
     } catch {
       return typeof initial === 'function' ? initial() : initial;
     }
@@ -41,12 +43,12 @@ export function AppProvider({ children }) {
     setLocationBusy(false);
     setLocationState(city);
   }, []);
-  const [methodId, setMethodId] = useStoredState('mr1-prayer-method', 5);
+  const [methodId, setMethodId] = useStoredState('mr1-prayer-method', 5, (value) => normalizePrayerMethod(value, METHODS));
   const [apiPrayer, setApiPrayer] = useState({ status: 'loading' });
-  const [favorites, setFavorites] = useStoredState('mr1-favorites', []);
-  const [lastRead, setLastRead] = useStoredState('mr1-last-read', null);
-  const [dhikrProgress, setDhikrProgress] = useStoredState('mr1-dhikr-progress', () => ({ date: localDayKey(), values: {} }));
-  const [tasbih, setTasbih] = useStoredState('mr1-tasbih', { phrase: 'سُبْحَانَ اللَّهِ', target: 33, count: 0 });
+  const [favorites, setFavorites] = useStoredState('mr1-favorites', [], (value) => normalizeFavorites(value, chapters, adhkar));
+  const [lastRead, setLastRead] = useStoredState('mr1-last-read', null, (value) => normalizeLastRead(value, chapters));
+  const [dhikrProgress, setDhikrProgress] = useStoredState('mr1-dhikr-progress', () => ({ date: localDayKey(), values: {} }), (value) => normalizeDhikrProgress(value, localDayKey()));
+  const [tasbih, setTasbih] = useStoredState('mr1-tasbih', DEFAULT_TASBIH, normalizeTasbih);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const [quran, setQuran] = useState(null);
@@ -179,10 +181,14 @@ export function AppProvider({ children }) {
 
   const ensureQuran = useCallback(() => {
     if (!quranPromise.current) {
-      quranPromise.current = fetch(`${import.meta.env.BASE_URL}data/quran-uthmani.json`)
+      quranPromise.current = fetch(`${import.meta.env.BASE_URL}data/quran-uthmani.txt`)
         .then((response) => {
           if (!response.ok) throw new Error('Local Quran unavailable');
-          return response.json();
+          return response.text();
+        })
+        .then(async (source) => {
+          await verifyTanzilText(source);
+          return parseTanzilText(source, chapters);
         })
         .then((data) => { setQuran(data); setQuranError(false); return data; })
         .catch((error) => { quranPromise.current = null; setQuranError(true); throw error; });

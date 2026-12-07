@@ -1,0 +1,224 @@
+/* The mushaf is a separate, quiet reading surface. The glass navigation is
+   retained everywhere else and deliberately leaves this view full-screen. */
+/* The rest of the site has a 320px minimum; permit narrow zoomed viewports to
+   reflow the reader instead of forcing horizontal scrolling. */
+html:has(.immersive-layout), body:has(.immersive-layout) { min-width: 0; }
+.immersive-layout, .immersive-layout .app-main { min-height: 100dvh; padding: 0; background: #151517; }
+.immersive-layout .page-content { max-width: none; min-height: 100dvh; margin: 0; padding: 0; }
+.immersive-reader {
+  --mushaf-column: min(100%, 640px, max(320px, 62dvh));
+  --mushaf-header-space: max(calc(env(safe-area-inset-top) + 30px), clamp(52px, 9.4dvh, 90px));
+  --mushaf-footer-space: max(calc(env(safe-area-inset-bottom) + 52px), clamp(52px, 9.4dvh, 90px));
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  color: #e8e6e5;
+  background: #151517;
+}
+.mushaf-workspace {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+  scrollbar-width: none;
+}
+.mushaf-workspace::-webkit-scrollbar { display: none; }
+.mushaf-paper {
+  --mushaf-default-font: clamp(18px, min(6.5vw, 3.1dvh), 32px);
+  --mushaf-base-font: var(--mushaf-default-font);
+  --mushaf-font: calc(var(--mushaf-base-font) * var(--page-font-fit, 1));
+  --mushaf-line-height: calc(var(--mushaf-font) * 1.7);
+  width: var(--mushaf-column);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  color: #e8e6e5;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  touch-action: pan-y pinch-zoom;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* One extra heading is shown when the printed heading is on the prior page. */
+.mushaf-repeated-heading { --mushaf-base-font: calc(var(--mushaf-default-font) * .94); }
+.mushaf-paper-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--mushaf-header-space);
+  min-height: var(--mushaf-header-space);
+  margin-inline: -12px;
+  padding: 0 12px 9px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  color: #96969d;
+  background: #151517;
+  border: 0;
+  font: 500 12px/1.45 'IBM Plex Sans Arabic', sans-serif;
+}
+.mushaf-paper-header > span, .mushaf-surah-label { white-space: nowrap; }
+.mushaf-surah-label { border-radius: 3px; }
+.mushaf-surah-label:hover { color: #e8e6e5; }
+.mushaf-surah-label:focus-visible { color: #fff; outline: 2px solid #d4d1d5; outline-offset: 4px; }
+@media (max-width: 250px) {
+  .mushaf-paper-header { gap: 4px; }
+  .mushaf-paper-header > span, .mushaf-surah-label { white-space: normal; line-height: 1.3; }
+}
+.mushaf-page-body {
+  min-height: calc(var(--mushaf-line-height) * var(--line-count));
+  padding: 0;
+  flex: 1 0 auto;
+  display: grid;
+  grid-auto-rows: minmax(var(--mushaf-line-height), auto);
+  align-content: stretch;
+  justify-content: stretch;
+}
+.mushaf-opening .mushaf-page-body { align-content: center; }
+/* A global reduced-motion rule otherwise gives *every* descendant a tiny
+   transition, including inherited font sizes. Measurements must be instant. */
+.mushaf-paper, .mushaf-paper *, .mushaf-paper *::before, .mushaf-paper *::after { transition: none !important; animation: none !important; }
+.mushaf-line { min-width: 0; height: var(--mushaf-line-height); display: block; align-self: center; direction: rtl; }
+.mushaf-text-line, .mushaf-basmala {
+  color: #e7e5e4;
+  font-family: 'QMH Madina', 'Amiri Quran Text', serif;
+  font-size: var(--mushaf-font);
+  font-weight: 400;
+  line-height: var(--mushaf-line-height);
+  text-align: right;
+  white-space: nowrap;
+}
+.mushaf-text-line { width: var(--line-width, 100%); margin-inline: auto; }
+.mushaf-line-content {
+  display: inline-block;
+  width: max-content;
+  min-width: 100%;
+  white-space: pre-wrap;
+  text-align: justify;
+  text-align-last: justify;
+  transform: scaleX(var(--line-fit, 1));
+  transform-origin: right center;
+  vertical-align: top;
+  transition: none !important;
+}
+.mushaf-opening .mushaf-line-content { text-align: center; text-align-last: center; }
+.mushaf-word, .mushaf-word-end { white-space: nowrap; }
+.mushaf-word-fallback { font-family: 'Amiri Quran Text', 'Amiri Quran', serif; }
+/* Very long printed lines can reflow vertically; no text is clipped or edited. */
+.mushaf-wrap-line { width: 100%; height: auto; min-height: var(--mushaf-line-height); align-self: stretch; white-space: normal; }
+.mushaf-wrap-line .mushaf-line-content { display: block; width: 100%; min-width: 0; white-space: pre-wrap; text-align: right; text-align-last: auto; transform: none; }
+.mushaf-heading-line { display: flex; align-items: center; }
+.mushaf-surah-heading {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #c5c2c3;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 400 calc(var(--mushaf-font) * .82)/1.4 'QMH Madina', 'Amiri Quran Text', serif;
+  text-align: center;
+}
+.mushaf-surah-heading::before, .mushaf-surah-heading::after { content: ''; flex: 1; max-width: 105px; height: 1px; background: #555459; }
+.mushaf-surah-heading strong { font-weight: 400; white-space: nowrap; }
+.mushaf-surah-heading span { padding: 0; color: #86858b; font: .68em/1 'QMH Madina', 'Amiri Quran Text', serif; }
+.mushaf-basmala { margin: 0; text-align: center; font-size: calc(var(--mushaf-font) * .94); }
+.mushaf-verse-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.95em;
+  height: 1.95em;
+  margin: 0 .16em;
+  color: #dedcdb;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  vertical-align: .12em;
+  font: 700 calc(var(--mushaf-font) * .42)/1 'Cairo', sans-serif;
+  text-align: center;
+  text-align-last: center;
+}
+.mushaf-verse-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mushaf-verse-mark svg path:first-child { fill: #2c2c30; stroke: #77767d; stroke-width: .7; }
+.mushaf-verse-mark svg path:last-child { fill: none; stroke: #66656b; stroke-width: .55; }
+.mushaf-verse-mark b { position: relative; z-index: 1; font-weight: 700; line-height: 1; }
+.mushaf-verse-mark b::before { content: attr(data-number); }
+.mushaf-verse-mark:hover { color: #fff; background: transparent; }
+.mushaf-verse-mark:hover svg path:first-child, .mushaf-verse-mark:focus-visible svg path:first-child { fill: #55545a; }
+.mushaf-verse-mark:focus-visible { outline: 2px solid #eee; outline-offset: 2px; border-radius: 50%; }
+.mushaf-paper-footer {
+  min-height: var(--mushaf-footer-space);
+  padding-top: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
+  border: 0;
+}
+.mushaf-page-ornament { position: relative; width: 57px; height: 25px; display: inline-grid; place-items: center; color: #c8c5c7; font: 700 10px/1 'Cairo', sans-serif; }
+.mushaf-page-ornament svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #6c6a70; stroke-width: .7; }
+.mushaf-page-ornament b { position: relative; font-weight: 700; }
+.mushaf-focus-spacer { height: 0; flex: none; pointer-events: none; }
+
+/* No visible toolbars. Touch readers swipe; keyboard users get focus-revealed
+   controls, and mouse users can also click the otherwise quiet outer margins. */
+.mushaf-screen-navigation { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.mushaf-page-turn {
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  width: max(12px, calc((100% - var(--mushaf-column)) / 2));
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #e5e3e3;
+  background: transparent;
+  opacity: 0;
+  pointer-events: auto;
+}
+.mushaf-page-previous { right: 0; }
+.mushaf-page-next { left: 0; }
+.mushaf-page-turn:disabled { pointer-events: none; }
+.mushaf-page-turn:focus-visible { min-width: 44px; color: #fff; background: #2d2d31; outline: 2px solid #ddd; outline-offset: -3px; opacity: 1; }
+@media (hover: hover) { .mushaf-page-turn:hover:not(:disabled) { opacity: .65; } }
+
+.mushaf-loading { min-height: 100%; display: grid; place-items: center; color: #dfdddc; font-size: 14px; }
+.mushaf-load-state { width: min(100% - 32px, 500px); margin: 20vh auto 0; color: #243638; background: #fffdf4; border-radius: 20px; }
+.mushaf-load-state .button { margin: 5px; }
+.mushaf-invalid { min-height: 100dvh; padding: 25px; display: grid; place-items: center; background: #151517; }
+.mushaf-invalid .empty-state { width: min(100%, 520px); background: #fffdf4; border-radius: 24px; }
+.mushaf-invalid .empty-state .button { margin: 5px; }
+
+/* Fontsource's Arabic subset includes spaces and all Quranic pause signs in a
+   single face. It is also the fallback for two signs missing from QMH Madina. */
+@font-face {
+  font-family: 'Amiri Quran Text';
+  src: url('@fontsource/amiri-quran/files/amiri-quran-arabic-400-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'QMH Madina';
+  src: url('/fonts/qmh-madina.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+.quran-text { font-family: 'Amiri Quran Text', 'Amiri Quran', serif; }
+.mushaf-text-line, .mushaf-basmala { font-family: 'QMH Madina', 'Amiri Quran Text', serif; }

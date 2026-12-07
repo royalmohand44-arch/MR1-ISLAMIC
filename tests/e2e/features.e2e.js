@@ -4,8 +4,8 @@ import { mockApis } from './mocks.js';
 test('adhkar completion, saved favorites and daily progress survive reload', async ({ page }) => {
   await mockApis(page);
   await page.goto('/#/adhkar/1');
-  const notice = page.getByRole('link', { name: 'المصدر وحقوق الاستخدام' });
-  await expect(notice).toHaveAttribute('href', '/licenses/ADHKAR-SOURCE.txt');
+  await expect(page.locator('.source-note')).toHaveCount(0);
+  await expect(page.locator('.dhikr-detail-page')).not.toContainText('حصن المسلم');
   const response = await page.request.get('/licenses/ADHKAR-SOURCE.txt');
   expect(response.ok()).toBe(true);
   expect(await response.text()).toContain('لا يعلن مستودع البيانات ترخيصًا صريحًا');

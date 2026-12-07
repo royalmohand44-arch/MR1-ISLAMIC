@@ -21,9 +21,9 @@ export function AdhkarHome() {
       const category = adhkar.find((item) => item.id === id);
       return <Link className={`adhkar-feature ${color}`} key={id} to={`/adhkar/${id}`}><span className="adhkar-feature-icon"><Icon size={24}/></span><span className="feature-arrow"><ArrowLeft size={17}/></span><div><small>مِنْ أَذْكَارِكَ الْيَوْمِيَّة</small><h2>{title}</h2><p>{description}</p><b>{toArabic(category?.array.length || 0)} ذكر <ChevronLeft size={14}/></b></div></Link>;
     })}</div>
-    <div className="list-caption adhkar-list-header"><div><h2>حصن المسلم</h2><p>أذكار وأدعية لمواقف يومك المختلفة</p></div><label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث عن ذكر أو دعاء..." aria-label="بحث في مجموعات الأذكار"/></label></div>
+    <div className="list-caption adhkar-list-header"><div><h2>مجموعات الأذكار</h2><p>أذكار وأدعية لمواقف يومك المختلفة</p></div><label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث عن ذكر أو دعاء..." aria-label="بحث في مجموعات الأذكار"/></label></div>
     {filtered.length ? <div className="category-grid">{filtered.map((category, index) => <Link to={`/adhkar/${category.id}`} className="category-card surface" key={category.id}><span className={`category-icon category-tone-${index % 4}`}><Sparkles size={19}/></span><span><strong>{category.category}</strong><small>{toArabic(category.array.length)} ذكر ودعاء</small></span><ChevronLeft size={17}/></Link>)}</div> : <EmptyState title="لم نجد أذكارًا مطابقة" description="جرّب البحث بكلمة أخرى."/>}
-    <p className="source-note">المجموعة من حصن المسلم؛ لم تُراجع جميع نصوصها مراجعة شرعية مستقلة في هذا المشروع. <a href="/licenses/ADHKAR-SOURCE.txt" target="_blank" rel="noreferrer">المصدر وحقوق الاستخدام</a>.</p>
+    <p className="adhkar-review-note">لم تُراجع جميع نصوص الأذكار مراجعة شرعية مستقلة.</p>
   </div>;
 }
 
@@ -57,7 +57,7 @@ export function AdhkarCategory() {
   const percentage = visibleItems.length ? Math.round((completed / visibleItems.length) * 100) : 0;
   return <div className="inner-page dhikr-detail-page">
     <div className="backline"><Link to="/adhkar"><ChevronRight size={17}/> كل الأذكار</Link><span>الأذكار والأدعية / {category.category}</span></div>
-    <div className="dhikr-detail-hero"><span className="dhikr-hero-icon"><Sparkles size={25}/></span><div><span>حِصْنُ الْمُسْلِمِ</span><h1>{category.category}</h1><p>خذ وقتك، وردّد بقلب حاضر.</p></div><div className="dhikr-hero-count"><strong>{toArabic(visibleItems.length)}</strong><span>ذكر ودعاء</span></div></div>
+    <div className="dhikr-detail-hero"><span className="dhikr-hero-icon"><Sparkles size={25}/></span><div><span>الأَذْكَارُ وَالأَدْعِيَةُ</span><h1>{category.category}</h1><p>خذ وقتك، وردّد بقلب حاضر.</p></div><div className="dhikr-hero-count"><strong>{toArabic(visibleItems.length)}</strong><span>ذكر ودعاء</span></div></div>
     {category.id === 1 && <div className="dhikr-period surface"><div><strong>ورد الصباح والمساء</strong><small>لكل فترة عدّاد مستقل. تُخفى الأذكار التي يخصّ نصها الفترة الأخرى؛ اتبع الصيغة الواردة.</small></div><div className="dhikr-period-options" role="group" aria-label="فترة الأذكار"><button type="button" aria-pressed={period === 'morning'} onClick={() => choosePeriod('morning')}><Sunrise size={16}/> الصباح</button><button type="button" aria-pressed={period === 'evening'} onClick={() => choosePeriod('evening')}><MoonStar size={16}/> المساء</button></div></div>}
     <div className="dhikr-progress surface"><div><strong>إنجازك اليوم</strong><span>{toArabic(completed)} من {toArabic(visibleItems.length)} أذكار مكتملة</span></div><div className="progress-track" role="progressbar" aria-label="إنجاز الأذكار" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}><span style={{ width: `${percentage}%` }}/></div><button onClick={() => resetDhikr(category.id, period)}><RotateCcw size={15}/> إعادة العدّ</button></div>
     <p className="dhikr-hint">العداد للمساعدة في المتابعة؛ اتبع التكرارات الواردة في النص، خصوصًا الأذكار المركبة. يُحفظ تقدمك على هذا الجهاز ويتجدد يوميًا.{category.id === 1 && ' يظهر التقدم المحفوظ من الإصدار السابق تحت الصباح.'}</p>
@@ -73,6 +73,5 @@ export function AdhkarCategory() {
         <div className="dhikr-card-foot"><span>{composite ? 'ذكر مركّب · اتبع التكرارات في النص' : <>هدف العداد <strong>{toArabic(target)}</strong></>}</span><button className={`count-button ${complete ? 'completed' : ''}`} disabled={complete} onClick={() => incrementDhikr(key, target)}>{complete ? <><Check size={16}/> اكتمل</> : <>تسجيل إتمام <b>{toArabic(done)} / {toArabic(target)}</b></>}</button></div>
       </article>;
     })}</div>
-    <p className="source-note">المجموعة من حصن المسلم؛ لم تُراجع جميع نصوصها مراجعة شرعية مستقلة في هذا المشروع. <a href="/licenses/ADHKAR-SOURCE.txt" target="_blank" rel="noreferrer">المصدر وحقوق الاستخدام</a>.</p>
   </div>;
 }
