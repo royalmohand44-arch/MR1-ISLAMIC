@@ -59,9 +59,13 @@ export function playAdhanSound(volume = 0.9, onEnd) {
 }
 
 export function stopAdhanSound() {
-  if (!adhanPlayer) return;
-  adhanPlayer.pause();
-  try { adhanPlayer.currentTime = 0; } catch { /* ignore */ }
+  if (adhanPlayer) {
+    adhanPlayer.pause();
+    try { adhanPlayer.currentTime = 0; } catch { /* ignore */ }
+  }
+  try {
+    window.Mr1Native?.stopNativeAdhan?.();
+  } catch { /* ignore */ }
 }
 
 export function playDhikrSound(phraseId = 'salawat', volume = 0.85, onEnd) {
@@ -94,9 +98,53 @@ export function stopDhikrSound() {
   dhikrPlayer = null;
 }
 
+export function hasNativeOverlayBridge() {
+  return Capacitor.isNativePlatform()
+    && Capacitor.getPlatform() === 'android'
+    && typeof window !== 'undefined'
+    && Boolean(window.Mr1Native);
+}
+
+export function requestOverlayPermission() {
+  try {
+    if (window.Mr1Native?.requestOverlayPermission) {
+      window.Mr1Native.requestOverlayPermission();
+      return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
+export function requestExactAlarmPermission() {
+  try {
+    if (window.Mr1Native?.requestExactAlarmPermission) {
+      window.Mr1Native.requestExactAlarmPermission();
+      return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
+export function launchNativeAdhanPreview({ prayerLabel = 'الظهر', timeLabel = '', locationLabel = 'موقعك الحالي', volume = 0.9 } = {}) {
+  try {
+    if (window.Mr1Native?.launchAdhanPreview) {
+      window.Mr1Native.launchAdhanPreview(
+        String(prayerLabel || 'الصلاة'),
+        String(timeLabel || ''),
+        String(locationLabel || 'موقعك الحالي'),
+        Number(volume) || 0.9,
+      );
+      return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
 export async function getPermissionStates() {
   let notifications = 'unsupported';
   let location = 'prompt';
+  let overlay = 'unsupported';
+  let exactAlarm = 'unsupported';
   if (Capacitor.isNativePlatform()) {
     try {
       const notif = await LocalNotifications.checkPermissions();
@@ -106,7 +154,15 @@ export async function getPermissionStates() {
       const geo = await Geolocation.checkPermissions();
       location = geo.location || 'prompt';
     } catch { location = 'prompt'; }
-    return { notifications, location };
+    if (hasNativeOverlayBridge()) {
+      try {
+        overlay = window.Mr1Native.canDrawOverlays() ? 'granted' : 'denied';
+      } catch { overlay = 'prompt'; }
+      try {
+        exactAlarm = window.Mr1Native.canScheduleExactAlarms() ? 'granted' : 'denied';
+      } catch { exactAlarm = 'prompt'; }
+    }
+    return { notifications, location, overlay, exactAlarm };
   }
   if (typeof Notification !== 'undefined') {
     notifications = Notification.permission === 'default' ? 'prompt' : Notification.permission;
@@ -117,7 +173,7 @@ export async function getPermissionStates() {
       location = status.state;
     } catch { location = 'prompt'; }
   }
-  return { notifications, location };
+  return { notifications, location, overlay, exactAlarm };
 }
 
 export async function requestNotificationPermission() {
@@ -196,15 +252,24 @@ export async function scheduleAppNotifications({ settings, location, methodId })
     if (pending.notifications?.length) {
       await LocalNotifications.cancel({ notifications: pending.notifications.map((item) => ({ id: item.id })) });
     }
-    if (!settings?.notificationsEnabled) return;
+    const nativeBridge = hasNativeOverlayBridge() ? window.Mr1Native : null;
+    if (!settings?.notificationsEnabled) {
+      try { nativeBridge?.cancelAdhanAlarms?.(); } catch { /* ignore */ }
+      return;
+    }
     const perm = await LocalNotifications.checkPermissions();
-    if (perm.display !== 'granted') return;
+    if (perm.display !== 'granted') {
+      try { nativeBridge?.cancelAdhanAlarms?.(); } catch { /* ignore */ }
+      return;
+    }
     await ensureNativeChannels();
 
     const notifications = [];
+    const nativeAdhanAlarms = [];
     const now = new Date();
     const offset = Number(settings.prayerReminderOffset) || 0;
     let idCounter = 1000;
+    let nativeAlarmId = 8100;
 
     // Schedule upcoming 3 days of prayers
     for (let dayOffset = 0; dayOffset < 3; dayOffset += 1) {
@@ -214,6 +279,22 @@ export async function scheduleAppNotifications({ settings, location, methodId })
         const at = zonedDateForClock(now, location.timeZone, timings[prayer.key], dayOffset, offset);
         if (!at || at.getTime() <= Date.now() + 5000) continue;
         const playAdhan = Boolean(settings.adhanAudioEnabled && offset === 0);
+
+        // On Android, native AlarmManager + AdhanAlarmReceiver renders the full mosque screen
+        // over lockscreen/other apps (using SYSTEM_ALERT_WINDOW) and manages alarm audio cleanly.
+        if (nativeBridge && offset === 0) {
+          nativeAdhanAlarms.push({
+            id: nativeAlarmId++,
+            at: at.getTime(),
+            prayerLabel: prayer.label,
+            timeLabel: cleanTime(timings[prayer.key]),
+            locationLabel: location?.label || 'موقعك الحالي',
+            volume: Number(settings.adhanVolume) || 0.9,
+            playAdhan,
+          });
+          continue;
+        }
+
         notifications.push({
           id: idCounter++,
           title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
@@ -234,6 +315,13 @@ export async function scheduleAppNotifications({ settings, location, methodId })
           },
         });
       }
+    }
+
+    if (nativeBridge) {
+      try {
+        if (nativeAdhanAlarms.length) nativeBridge.scheduleAdhanAlarms(JSON.stringify(nativeAdhanAlarms));
+        else nativeBridge.cancelAdhanAlarms();
+      } catch { /* ignore */ }
     }
 
     // Daily repeating Adhkar notifications

@@ -23,8 +23,8 @@ export default function Settings() {
   const {
     online, location, setLocation, locate, locationBusy,
     methodId, setMethodId,
-    settings, updateSettings, permissions, requestPermissionsFlow,
-    adhanPlaying, previewAdhan, stopAdhan, previewPeriodicDhikr,
+    settings, updateSettings, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess,
+    hasNativeOverlay, adhanPlaying, previewAdhan, previewNativeAdhan, stopAdhan, previewPeriodicDhikr,
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
     offlineAudio, removeOfflineAudioItem, clearOfflineAudio,
@@ -227,6 +227,15 @@ export default function Settings() {
             >
               {adhanPlaying ? <><Square size={14} /> إيقاف الأذان</> : <><Play size={14} /> تجربة شاشة وصوت الأذان</>}
             </button>
+            {hasNativeOverlay && (
+              <button
+                type="button"
+                className="button button-secondary button-compact"
+                onClick={() => previewNativeAdhan()}
+              >
+                <Play size={14} /> تجربة الظهور فوق التطبيقات
+              </button>
+            )}
           </div>
         </section>
 
@@ -530,6 +539,28 @@ export default function Settings() {
                 تحديث
               </button>
             </div>
+            {hasNativeOverlay && (
+              <div className="permission-item">
+                <div>
+                  <strong>العرض فوق التطبيقات (شاشة الأذان)</strong>
+                  <small>{permissionLabel(permissions.overlay)}</small>
+                </div>
+                <button type="button" className="button button-secondary button-compact" onClick={requestOverlayAccess}>
+                  {permissions.overlay === 'granted' ? 'الإعدادات' : 'تفعيل'}
+                </button>
+              </div>
+            )}
+            {hasNativeOverlay && permissions.exactAlarm !== 'unsupported' && (
+              <div className="permission-item">
+                <div>
+                  <strong>منبّهات الأذان الدقيقة</strong>
+                  <small>{permissionLabel(permissions.exactAlarm)}</small>
+                </div>
+                <button type="button" className="button button-secondary button-compact" onClick={requestExactAlarmAccess}>
+                  {permissions.exactAlarm === 'granted' ? 'الإعدادات' : 'تفعيل'}
+                </button>
+              </div>
+            )}
           </div>
         </section>
 

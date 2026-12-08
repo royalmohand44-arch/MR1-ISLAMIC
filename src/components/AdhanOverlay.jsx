@@ -27,26 +27,20 @@ export default function AdhanOverlay() {
 
   return (
     <div className="adhan-overlay" role="dialog" aria-modal="true" aria-labelledby="adhan-overlay-title">
-      <div className="adhan-overlay-bg" aria-hidden="true" />
+      <img className="adhan-overlay-photo" src="/images/adhan-mosque.webp" alt="" aria-hidden="true" />
+      <div className="adhan-overlay-scrim" aria-hidden="true" />
       <div className="adhan-overlay-inner">
         <header className="adhan-overlay-head">
           <div className="adhan-brand-chip">
             <img src="/images/mr1-mark.webp" alt="MR1 Islamic" width="70" height="30" />
+            <span>نداء الصلاة</span>
           </div>
           <button type="button" className="adhan-close-btn" onClick={dismissAdhanOverlay} aria-label="إغلاق شاشة الأذان">
             <X size={20} />
           </button>
         </header>
 
-        <div className="adhan-center-stage">
-          <div className="adhan-crest" aria-hidden="true">
-            <span className={`adhan-pulse-ring ${adhanPlaying ? 'is-active' : ''}`} />
-            <span className="adhan-pulse-ring ring-2" />
-            <div className="adhan-crest-core">
-              <span>۞</span>
-            </div>
-          </div>
-
+        <div className="adhan-overlay-card">
           <span className="adhan-call-kicker">حَيَّ عَلَى الصَّلَاةِ · حَيَّ عَلَى الْفَلَاحِ</span>
           <h1 id="adhan-overlay-title">
             {adhanOverlay.prayerLabel ? `حان وقت صلاة ${adhanOverlay.prayerLabel}` : 'الأذان يرفع الآن'}
@@ -57,22 +51,25 @@ export default function AdhanOverlay() {
             <span dir="ltr">{formatTime(adhanOverlay.timeLabel || hhmm)}</span>
           </p>
           <small className="adhan-overlay-hijri">{hijriDate}</small>
+          <p className="adhan-overlay-dua">
+            اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ
+          </p>
 
           <div className={`adhan-wave ${adhanPlaying ? 'is-playing' : ''}`} aria-hidden="true">
             <i /><i /><i /><i /><i /><i /><i />
           </div>
-        </div>
 
-        <footer className="adhan-overlay-actions">
-          {adhanPlaying && (
-            <button type="button" className="button button-secondary adhan-mute-btn" onClick={stopAdhan}>
-              <VolumeX size={17} /> كتم الصوت
+          <footer className="adhan-overlay-actions">
+            {adhanPlaying && (
+              <button type="button" className="button button-secondary adhan-mute-btn" onClick={stopAdhan}>
+                <VolumeX size={17} /> كتم الصوت
+              </button>
+            )}
+            <button type="button" className="button button-gold adhan-dismiss-btn" onClick={dismissAdhanOverlay}>
+              <Volume2 size={17} /> {adhanPlaying ? 'إيقاف الأذان وإغلاق' : 'إغلاق شاشة الأذان'}
             </button>
-          )}
-          <button type="button" className="button button-gold adhan-dismiss-btn" onClick={dismissAdhanOverlay}>
-            <Volume2 size={17} /> {adhanPlaying ? 'إيقاف الأذان وإغلاق' : 'إغلاق'}
-          </button>
-        </footer>
+          </footer>
+        </div>
       </div>
     </div>
   );
