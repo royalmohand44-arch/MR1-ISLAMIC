@@ -6,7 +6,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../store';
 import {
-  ANDROID_APK_URL, detectInstallPlatform, IOS_IPA_URL, isIosSafari, MOBILE_RELEASES_URL,
+  ANDROID_APK_URL, detectInstallPlatform, IOS_IPA_URL, isIosSafari,
 } from '../install';
 
 export default function InstallAppCard({ variant = 'card', showPageLink = false }) {
@@ -17,7 +17,29 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
   const [showBrowserGuide, setShowBrowserGuide] = useState(false);
 
   const isNative = Capacitor.isNativePlatform();
-  if (variant === 'home' && (appInstalled || isNative)) return null;
+  if (isNative || appInstalled) {
+    if (variant !== 'page') return null;
+    return (
+      <section className={`install-card surface install-card-${variant}`} aria-labelledby="install-card-title">
+        <div className="install-card-head">
+          <div className="install-card-title-wrap">
+            <span className="install-card-icon"><CheckCircle2 size={20} aria-hidden="true"/></span>
+            <div>
+              <h2 id="install-card-title">تطبيق MR1 Islamic مثبّت على جهازك</h2>
+              <p>{isNative ? 'تعمل الآن بالنسخة الكاملة للتطبيق مع دعم الأذان والعمل دون إنترنت.' : 'التطبيق يعمل الآن بوضع الشاشة الكاملة كـ تطبيق مثبّت.'}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => copyText(typeof window !== 'undefined' ? `${window.location.origin}/#/install` : 'https://mr1-islamic-portal.vercel.app/#/install')}
+          >
+            <Copy size={16} aria-hidden="true"/> مشاركة رابط التثبيت
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   const handlePwaInstall = async () => {
     const result = await promptPwaInstall();
@@ -31,25 +53,6 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
     const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/` : 'https://mr1-islamic-portal.vercel.app';
     copyText(shareUrl);
   };
-
-  if (isNative || appInstalled) {
-    return (
-      <section className={`install-card surface install-card-${variant}`} aria-labelledby="install-card-title">
-        <div className="install-card-head">
-          <div className="install-card-title-wrap">
-            <span className="install-card-icon"><CheckCircle2 size={20} aria-hidden="true"/></span>
-            <div>
-              <h2 id="install-card-title">تطبيق MR1 Islamic مثبّت على جهازك</h2>
-              <p>{isNative ? 'تعمل الآن بالنسخة الكاملة للتطبيق مع دعم الأذان والعمل دون إنترنت.' : 'التطبيق يعمل الآن بوضع الشاشة الكاملة كـ تطبيق مثبّت.'}</p>
-            </div>
-          </div>
-          <a href={MOBILE_RELEASES_URL} target="_blank" rel="noopener noreferrer" className="button button-secondary">
-            <ExternalLink size={16} aria-hidden="true"/> التحقق من الإصدارات
-          </a>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className={`install-card surface install-card-${variant}`} aria-labelledby="install-card-title">

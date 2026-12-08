@@ -39,7 +39,7 @@ export default function Sections() {
       <div className="sections-grid">
         {sectionCards.map(({ to, label, icon: Icon, image }) => (
           <Link key={to} to={to} className="section-tile">
-            <img className="section-tile-bg" src={image} alt="" loading="lazy" aria-hidden="true" />
+            <img className="section-tile-bg" src={image} alt="" aria-hidden="true" />
             <span className="section-tile-scrim" aria-hidden="true" />
             <span className="section-tile-icon" aria-hidden="true">
               <Icon size={17} strokeWidth={1.9} />

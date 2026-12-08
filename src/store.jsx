@@ -23,8 +23,9 @@ import {
   removeAudioOffline, removeMushafOffline, removeTafsirOffline, resolvePlayableAudioSrc, useOnlineStatus,
 } from './offline';
 import {
-  checkDueWebTriggers, getPermissionStates, pickPeriodicDhikr, playAdhanSound,
-  playDhikrSound, requestNotificationPermission, scheduleAppNotifications,
+  checkDueWebTriggers, getPermissionStates, hasNativeOverlayBridge, launchNativeAdhanPreview,
+  pickPeriodicDhikr, playAdhanSound, playDhikrSound, requestExactAlarmPermission,
+  requestNotificationPermission, requestOverlayPermission, scheduleAppNotifications,
   showInstantNotification, stopAdhanSound, stopDhikrSound,
 } from './notifications';
 import { isNativeOrInstalledApp } from './install';
@@ -55,7 +56,12 @@ export function AppProvider({ children }) {
     setSettings((old) => normalizeSettings(typeof patch === 'function' ? patch(old) : { ...old, ...patch }));
   }, [setSettings]);
 
-  const [permissions, setPermissions] = useState({ notifications: 'prompt', location: 'prompt' });
+  const [permissions, setPermissions] = useState({
+    notifications: 'prompt',
+    location: 'prompt',
+    overlay: 'unsupported',
+    exactAlarm: 'unsupported',
+  });
 
   // Save a built-in city ID or a public GeoNames city center, never device GPS.
   const [location, setLocationState] = useState(() => {
@@ -132,7 +138,22 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    getPermissionStates().then(setPermissions).catch(() => {});
+    const refreshPermissions = () => {
+      getPermissionStates().then(setPermissions).catch(() => {});
+    };
+    refreshPermissions();
+    if (typeof window === 'undefined') return undefined;
+    window.addEventListener('focus', refreshPermissions);
+    let appListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) refreshPermissions();
+      }).then((handle) => { appListener = handle; }).catch(() => {});
+    }
+    return () => {
+      window.removeEventListener('focus', refreshPermissions);
+      appListener?.remove?.().catch?.(() => {});
+    };
   }, []);
 
   useEffect(() => {
@@ -463,6 +484,34 @@ export function AppProvider({ children }) {
     stopDhikrSound();
     setActiveAlert(null);
   }, [stopAdhan]);
+
+  const requestOverlayAccess = useCallback(() => {
+    const ok = requestOverlayPermission();
+    if (!ok) notify('ميزة العرض فوق التطبيقات مخصصة لتطبيق الأندرويد');
+    else notify('فعّل «السماح بالعرض فوق التطبيقات الأخرى» ثم ارجع للتطبيق');
+    return ok;
+  }, [notify]);
+
+  const requestExactAlarmAccess = useCallback(() => {
+    const ok = requestExactAlarmPermission();
+    if (ok) notify('فعّل إذن المنبهات الدقيقة لضبط وقت الأذان بدقة');
+    return ok;
+  }, [notify]);
+
+  const previewNativeAdhan = useCallback(() => {
+    const key = nextPrayer?.key || 'Dhuhr';
+    const label = nextPrayer?.label || 'الظهر';
+    const timeLabel = cleanTime(timings?.[key]) || '';
+    const launched = launchNativeAdhanPreview({
+      prayerLabel: label,
+      timeLabel,
+      locationLabel: location?.label || 'موقعك الحالي',
+      volume: settings.adhanVolume,
+    });
+    if (!launched) {
+      previewAdhan({ fullscreen: true });
+    }
+  }, [location?.label, nextPrayer, previewAdhan, settings.adhanVolume, timings]);
 
   const ensureQuran = useCallback(() => {
     if (!quranPromise.current) {
@@ -1019,11 +1068,12 @@ export function AppProvider({ children }) {
     reciters, reciterStatus, selectedReciterId, setSelectedReciterId, selectedSurah, setSelectedSurah,
     track, audioPlaying, audioTime, audioDuration, audioError, playSurah, playAyah, toggleAudio, seekAudio,
     practice, startPractice, stopPractice,
-    settings, updateSettings, permissions, requestPermissionsFlow,
+    settings, updateSettings, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess,
+    hasNativeOverlay: hasNativeOverlayBridge(),
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
     offlineAudio, audioDownloading, downloadSurahAudio, downloadAyahAudio, removeOfflineAudioItem, clearOfflineAudio,
-    adhanPlaying, adhanOverlay, previewAdhan, stopAdhan, dismissAdhanOverlay, previewPeriodicDhikr, activeAlert, dismissAlert,
+    adhanPlaying, adhanOverlay, previewAdhan, previewNativeAdhan, stopAdhan, dismissAdhanOverlay, previewPeriodicDhikr, activeAlert, dismissAlert,
     canPromptPwaInstall: Boolean(installPromptEvent), appInstalled, promptPwaInstall,
     user, profile, authReady, syncStatus, lastSyncedAt,
     signInWithEmail, signUpWithEmail, signOutAccount, updateDisplayName, syncNow,

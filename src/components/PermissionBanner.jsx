@@ -1,13 +1,45 @@
 import React, { useState } from 'react';
-import { Bell, CheckCircle2, MapPin, Volume2, VolumeX, X } from 'lucide-react';
+import { Bell, CheckCircle2, Layers, Volume2, VolumeX, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../store';
 
-export function PermissionLaunchBanner() {
-  const { settings, permissions, requestPermissionsFlow, updateSettings } = useApp();
-  const [busy, setBusy] = useState(false);
+const OVERLAY_BANNER_KEY = 'mr1-overlay-banner-dismissed';
 
-  if (Capacitor.isNativePlatform()) return null;
+export function PermissionLaunchBanner() {
+  const {
+    settings, permissions, requestPermissionsFlow, requestOverlayAccess,
+    hasNativeOverlay, updateSettings,
+  } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [overlayDismissed, setOverlayDismissed] = useState(() => {
+    try { return localStorage.getItem(OVERLAY_BANNER_KEY) === '1'; } catch { return false; }
+  });
+
+  if (Capacitor.isNativePlatform()) {
+    if (!hasNativeOverlay || permissions.overlay === 'granted' || overlayDismissed) return null;
+    const dismissOverlay = () => {
+      setOverlayDismissed(true);
+      try { localStorage.setItem(OVERLAY_BANNER_KEY, '1'); } catch { /* ignore */ }
+    };
+    return (
+      <div className="permission-banner surface" role="region" aria-label="تفعيل العرض فوق التطبيقات">
+        <div className="permission-banner-copy">
+          <span className="permission-banner-icon" aria-hidden="true"><Layers size={18} /></span>
+          <div>
+            <strong>عرض شاشة الأذان فوق التطبيقات</strong>
+            <p>اسمح بالظهور فوق التطبيقات الأخرى لتظهر شاشة المسجد وصوت الأذان تلقائيًا عند دخول وقت الصلاة.</p>
+          </div>
+        </div>
+        <div className="permission-banner-actions">
+          <button type="button" className="button button-primary" onClick={requestOverlayAccess}>
+            <CheckCircle2 size={15} /> تفعيل الإذن
+          </button>
+          <button type="button" className="button button-secondary" onClick={dismissOverlay}>لاحقًا</button>
+        </div>
+      </div>
+    );
+  }
+
   if (settings.onboardingDone) return null;
   if (permissions.notifications === 'granted') return null;
 
