@@ -1,13 +1,13 @@
 import React from 'react';
 import {
-  Bell, BookOpen, Check, Download, LocateFixed, MapPin, Moon, Play,
+  BatteryCharging, Bell, BookOpen, Check, Download, LocateFixed, MapPin, Moon, Play,
   Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Sun, Trash2, Volume2, Wifi, WifiOff,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { CITIES, METHODS, PRAYERS, toArabic } from '../lib';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../editions';
-import { DHIKR_INTERVAL_OPTIONS, DHIKR_REMINDER_OPTIONS } from '../notifications';
+import { ADHAN_VOICE_OPTIONS, DHIKR_INTERVAL_OPTIONS, DHIKR_REMINDER_OPTIONS } from '../notifications';
 import { formatBytesArabic } from '../offline';
 import { PageHeading } from '../components/UI';
 import InstallAppCard from '../components/InstallAppCard';
@@ -23,7 +23,7 @@ export default function Settings() {
   const {
     online, location, setLocation, locate, locationBusy,
     methodId, setMethodId,
-    settings, updateSettings, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess,
+    settings, updateSettings, adhkarSchedule, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess, requestBatteryOptimizationAccess,
     hasNativeOverlay, adhanPlaying, previewAdhan, previewNativeAdhan, stopAdhan, previewPeriodicDhikr,
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
@@ -120,6 +120,20 @@ export default function Settings() {
             </button>
           </div>
 
+          <label className="settings-field">
+            تعديل التاريخ الهجري
+            <select
+              value={settings.hijriOffsetDays || 0}
+              onChange={(e) => updateSettings({ hijriOffsetDays: Number(e.target.value) })}
+            >
+              <option value={-2}>تأخير يومين (-٢)</option>
+              <option value={-1}>تأخير يوم (-١)</option>
+              <option value={0}>تلقائي حسب التقويم (٠)</option>
+              <option value={1}>تقديم يوم (+١)</option>
+              <option value={2}>تقديم يومين (+٢)</option>
+            </select>
+          </label>
+
           <button type="button" className="button button-secondary button-compact" onClick={() => locate()} disabled={locationBusy}>
             <LocateFixed size={15} /> {locationBusy ? 'جارٍ التحديد...' : 'تحديث موقعي الحالي'}
           </button>
@@ -190,7 +204,19 @@ export default function Settings() {
           </div>
 
           <label className="settings-field">
-            موعد التنبيه
+            صوت المؤذن / نغمة الأذان
+            <select
+              value={settings.adhanVoice || 'makkah'}
+              onChange={(e) => updateSettings({ adhanVoice: e.target.value })}
+            >
+              {ADHAN_VOICE_OPTIONS.map((v) => (
+                <option key={v.id} value={v.id}>{v.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="settings-field">
+            موعد التنبيه الأساسي
             <select
               value={settings.prayerReminderOffset}
               onChange={(e) => updateSettings({ prayerReminderOffset: Number(e.target.value) })}
@@ -201,6 +227,33 @@ export default function Settings() {
               <option value={15}>قبل الأذان بـ ١٥ دقيقة</option>
             </select>
           </label>
+
+          <div className="zakat-two-col">
+            <label className="settings-field">
+              تنبيه تمهيدي قبل الأذان
+              <select
+                value={settings.preAdhanAlertMinutes || 0}
+                onChange={(e) => updateSettings({ preAdhanAlertMinutes: Number(e.target.value) })}
+              >
+                <option value={0}>متوقف</option>
+                <option value={5}>قبل بـ ٥ دقائق</option>
+                <option value={10}>قبل بـ ١٠ دقائق</option>
+                <option value={15}>قبل بـ ١٥ دقيقة</option>
+              </select>
+            </label>
+            <label className="settings-field">
+              تذكير الإقامة بعد الأذان
+              <select
+                value={settings.iqamaAlertMinutes || 0}
+                onChange={(e) => updateSettings({ iqamaAlertMinutes: Number(e.target.value) })}
+              >
+                <option value={0}>متوقف</option>
+                <option value={10}>بعد ١٠ دقائق</option>
+                <option value={15}>بعد ١٥ دقيقة</option>
+                <option value={20}>بعد ٢٠ دقيقة</option>
+              </select>
+            </label>
+          </div>
 
           <div className="settings-prayer-toggles" role="group" aria-label="تنبيهات الصلوات">
             {PRAYERS.map((prayer) => {
@@ -323,6 +376,27 @@ export default function Settings() {
             <div>
               <h2 id="settings-adhkar">مواعيد الأذكار اليومية</h2>
             </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>ربط الصباح والمساء بمواقيت الصلاة</strong>
+              <small style={{ display: 'block', color: 'var(--ink-soft)', fontSize: '0.8rem' }}>
+                {settings.adhkarSyncWithPrayer
+                  ? `تلقائي: الصباح ${adhkarSchedule?.morning?.time || '05:30'} · المساء ${adhkarSchedule?.evening?.time || '16:15'}`
+                  : 'مواعيد ثابتة حسب اختيارك'}
+              </small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="ربط مواعيد الأذكار بمواقيت الصلاة"
+              aria-checked={Boolean(settings.adhkarSyncWithPrayer)}
+              className={`switch-pill ${settings.adhkarSyncWithPrayer ? 'on' : ''}`}
+              onClick={() => updateSettings({ adhkarSyncWithPrayer: !settings.adhkarSyncWithPrayer })}
+            >
+              {settings.adhkarSyncWithPrayer ? 'تلقائي' : 'يدوي'}
+            </button>
           </div>
 
           <div className="adhkar-schedule-list">
@@ -558,6 +632,17 @@ export default function Settings() {
                 </div>
                 <button type="button" className="button button-secondary button-compact" onClick={requestExactAlarmAccess}>
                   {permissions.exactAlarm === 'granted' ? 'الإعدادات' : 'تفعيل'}
+                </button>
+              </div>
+            )}
+            {hasNativeOverlay && (
+              <div className="permission-item">
+                <div>
+                  <strong><BatteryCharging size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> العمل في الخلفية (تجاوز البطارية)</strong>
+                  <small>{permissions.batteryOptimization === 'granted' ? 'مستثنى — يعمل الأذان حتى مع غلق الشاشة' : 'موصى بتفعيله لأجهزة شاومي وسامسونج وأوبو'}</small>
+                </div>
+                <button type="button" className="button button-secondary button-compact" onClick={requestBatteryOptimizationAccess}>
+                  {permissions.batteryOptimization === 'granted' ? 'مسموح' : 'السماح الآن'}
                 </button>
               </div>
             )}

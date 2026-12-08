@@ -124,6 +124,10 @@ export async function downloadTafsirOffline(onProgress) {
   const urls = [
     `${base}data/tafsir-muyassar.json`,
     `${base}data/cities.json`,
+    `${base}data/hadith-library.json`,
+    `${base}data/asma-ul-husna.json`,
+    `${base}data/duas-ruqyah.json`,
+    `${base}data/asbab-nuzul.json`,
   ];
   const cache = await caches.open(TAFSIR_CACHE_NAME);
   let done = 0;

@@ -18,9 +18,10 @@ function swManifestPlugin() {
       };
       walk(distDir);
       const isMushafAsset = (file) => /^\/assets\/Mushaf-.*\.js$/.test(file) || file === '/fonts/qmh-madina.woff2';
+      const isOnDemandData = (file) => /^\/data\/(tafsir-muyassar|cities|hadith-library|asma-ul-husna|duas-ruqyah|asbab-nuzul)\.json$/.test(file);
       const ignore = new Set(['/sw.js', '/sw-manifest.json']);
       const mushaf = files.filter((file) => isMushafAsset(file));
-      const core = ['/', ...files.filter((file) => !ignore.has(file) && !isMushafAsset(file))];
+      const core = ['/', ...files.filter((file) => !ignore.has(file) && !isMushafAsset(file) && !isOnDemandData(file))];
       writeFileSync(path.join(distDir, 'sw-manifest.json'), JSON.stringify({ core, mushaf }, null, 2));
     },
   };

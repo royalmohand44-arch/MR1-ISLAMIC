@@ -31,6 +31,7 @@ public class AdhanOverlayActivity extends AppCompatActivity {
     public static final String EXTRA_TIME_LABEL = "timeLabel";
     public static final String EXTRA_LOCATION_LABEL = "locationLabel";
     public static final String EXTRA_VOLUME = "volume";
+    public static final String EXTRA_ADHAN_VOICE = "adhanVoice";
     public static final String EXTRA_AUTOPLAY = "autoPlay";
     public static final String EXTRA_NOTIF_ID = "notifId";
 
@@ -68,11 +69,13 @@ public class AdhanOverlayActivity extends AppCompatActivity {
         String locationLabel = intent.getStringExtra(EXTRA_LOCATION_LABEL);
         if (locationLabel == null || locationLabel.trim().isEmpty()) locationLabel = "موقعك الحالي";
         float volume = intent.getFloatExtra(EXTRA_VOLUME, 0.9f);
+        String voiceId = intent.getStringExtra(EXTRA_ADHAN_VOICE);
+        if (voiceId == null || voiceId.trim().isEmpty()) voiceId = "makkah";
         boolean autoPlay = intent.getBooleanExtra(EXTRA_AUTOPLAY, true);
         notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 8100);
 
         if (autoPlay && !AdhanPlayerHolder.isPlaying()) {
-            AdhanPlayerHolder.start(this, volume);
+            AdhanPlayerHolder.start(this, voiceId, volume);
         }
 
         FrameLayout root = new FrameLayout(this);

@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
@@ -145,6 +146,44 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean isIgnoringBatteryOptimizations() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        }
+
+        @JavascriptInterface
+        public void requestBatteryOptimizationExemption() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+                try {
+                    Intent intent = new Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())
+                    );
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                    try {
+                        Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(fallback);
+                    } catch (Exception ignored2) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void savePrayerConfig(final String configJson) {
+            AdhanAlarmReceiver.saveConfigAndReschedule(MainActivity.this, configJson);
+        }
+
+        @JavascriptInterface
+        public void updatePrayerWidget() {
+            PrayerWidgetProvider.updateAllWidgets(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void scheduleAdhanAlarms(final String alarmsJson) {
             AdhanAlarmReceiver.saveAndSchedule(MainActivity.this, alarmsJson);
         }
@@ -156,11 +195,17 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void launchAdhanPreview(final String prayerLabel, final String timeLabel, final String locationLabel, final float volume) {
+            launchAdhanPreviewWithVoice(prayerLabel, timeLabel, locationLabel, "makkah", volume);
+        }
+
+        @JavascriptInterface
+        public void launchAdhanPreviewWithVoice(final String prayerLabel, final String timeLabel, final String locationLabel, final String voiceId, final float volume) {
             runOnUiThread(() -> {
                 Intent intent = new Intent(MainActivity.this, AdhanOverlayActivity.class);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_LABEL, prayerLabel);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_TIME_LABEL, timeLabel);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_LOCATION_LABEL, locationLabel);
+                intent.putExtra(AdhanOverlayActivity.EXTRA_ADHAN_VOICE, voiceId);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_VOLUME, volume);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_AUTOPLAY, true);
                 startActivity(intent);

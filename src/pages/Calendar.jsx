@@ -9,15 +9,16 @@ import { PageHeading } from '../components/UI';
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 export default function CalendarPage() {
-  const { now, location, methodId, currentMethod } = useApp();
+  const { now, location, methodId, currentMethod, settings, updateSettings } = useApp();
+  const hijriOffset = Number(settings.hijriOffsetDays) || 0;
   const today = zonedParts(now, location.timeZone);
   const [view, setView] = useState(() => ({ year: today.year, month: today.month }));
   const [selectedDay, setSelectedDay] = useState(() => today.day);
   const [remote, setRemote] = useState({ status: 'loading', key: '' });
   const { year, month } = view;
   const currentMonth = today.year === year && today.month === month;
-  const key = `${year}-${month}-${location.latitude}-${location.longitude}-${location.timeZone}-${methodId}`;
-  const fallback = useMemo(() => fallbackMonth(year, month, location, methodId), [year, month, location, methodId]);
+  const key = `${year}-${month}-${location.latitude}-${location.longitude}-${location.timeZone}-${methodId}-${hijriOffset}`;
+  const fallback = useMemo(() => fallbackMonth(year, month, location, methodId, hijriOffset), [year, month, location, methodId, hijriOffset]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,14 +29,14 @@ export default function CalendarPage() {
     fetch(`https://api.aladhan.com/v1/calendar/${year}/${month}?${params}`, { signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error('Calendar unavailable'); return response.json(); })
       .then((body) => {
-        const rows = parseApiMonth(body, year, month, location, methodId);
+        const rows = parseApiMonth(body, year, month, location, methodId, hijriOffset);
         if (!rows) throw new Error('Invalid calendar');
         if (active) setRemote({ status: 'live', key, rows });
       })
       .catch(() => { if (active) setRemote({ status: 'offline', key }); })
       .finally(() => window.clearTimeout(timeout));
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
-  }, [key, year, month, location, methodId]);
+  }, [key, year, month, location, methodId, hijriOffset]);
 
   const status = remote.key === key ? remote.status : 'loading';
   const rows = status === 'live' ? remote.rows : fallback;
@@ -68,7 +69,22 @@ export default function CalendarPage() {
         <div className="calendar-legend"><span><i className="legend-selected"/> اليوم المحدّد</span><span><i className="legend-event"/> مناسبة تقريبية</span><small>الرقم الصغير هجري</small></div>
       </section>
       <div className="calendar-side">
-        <section className="calendar-selected surface" aria-labelledby="selected-day-heading"><span className="detail-kicker"><Clock3 size={15}/> مَوَاعِيدُ يَوْمِكَ</span><h2 id="selected-day-heading">{formatGregorian(selected.date, location.timeZone)}</h2><p>{selected.hijri.label}</p><div className="calendar-day-times">{CALENDAR_PRAYERS.map(({ key: prayer, label }) => <div key={prayer}><span>{label}</span><strong dir="ltr">{formatTime(selected.timings?.[prayer])}</strong></div>)}</div><Link to="/prayer">تغيير المدينة أو طريقة الحساب <ChevronLeft size={15}/></Link></section>
+        <section className="calendar-selected surface" aria-labelledby="selected-day-heading"><span className="detail-kicker"><Clock3 size={15}/> مَوَاعِيدُ يَوْمِكَ</span><h2 id="selected-day-heading">{formatGregorian(selected.date, location.timeZone)}</h2><p>{selected.hijri.label}</p>
+          <div className="hijri-offset-row" role="group" aria-label="تعديل رؤية الهلال">
+            <span>تصحيح الهجري:</span>
+            {[-2, -1, 0, 1, 2].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                className={`chip-toggle ${hijriOffset === delta ? 'active' : ''}`}
+                aria-pressed={hijriOffset === delta}
+                onClick={() => updateSettings({ hijriOffsetDays: delta })}
+              >
+                {delta === 0 ? 'تلقائي' : delta > 0 ? `+${toArabic(delta)}` : `${toArabic(delta)}`}
+              </button>
+            ))}
+          </div>
+          <div className="calendar-day-times">{CALENDAR_PRAYERS.map(({ key: prayer, label }) => <div key={prayer}><span>{label}</span><strong dir="ltr">{formatTime(selected.timings?.[prayer])}</strong></div>)}</div><Link to="/prayer">تغيير المدينة أو طريقة الحساب <ChevronLeft size={15}/></Link></section>
         <section className="calendar-occasions surface"><div className="calendar-occasions-title"><MoonStar size={20}/><h2>مناسبات هذا الشهر</h2></div>{occasions.length ? <ul>{occasions.map((event) => <li key={event.name}><span><strong>{event.name}</strong><small>{event.hijri.label}</small></span><b>{toArabic(event.day)}</b></li>)}</ul> : <p>لا توجد مناسبة من القائمة المختصرة في هذا الشهر.</p>}<small>التواريخ تقديرية وتُحسم بالإعلان الرسمي ورؤية الهلال.</small></section>
       </div>
     </div>

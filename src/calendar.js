@@ -1,4 +1,4 @@
-import { calculateTimings, cleanTime, formatHijri, toArabic, zonedParts } from './lib';
+import { calculateTimings, cleanTime, formatHijri, shiftDateForHijri, toArabic, zonedParts } from './lib';
 
 export const CALENDAR_PRAYERS = [
   { key: 'Fajr', label: 'الفجر' }, { key: 'Sunrise', label: 'الشروق' },
@@ -21,27 +21,29 @@ export function civilNoon(year, month, day, timeZone) {
   return new Date(instant);
 }
 
-export function hijriParts(date, timeZone) {
+export function hijriParts(date, timeZone, offsetDays = 0) {
+  const adjusted = shiftDateForHijri(date, offsetDays);
   const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-nu-latn', { timeZone, day: 'numeric', month: 'numeric', year: 'numeric' });
-  const parts = Object.fromEntries(formatter.formatToParts(date).filter((part) => ['day', 'month', 'year'].includes(part.type)).map((part) => [part.type, Number(part.value)]));
-  return { ...parts, label: formatHijri(date, timeZone) };
+  const parts = Object.fromEntries(formatter.formatToParts(adjusted).filter((part) => ['day', 'month', 'year'].includes(part.type)).map((part) => [part.type, Number(part.value)]));
+  return { ...parts, label: formatHijri(date, timeZone, offsetDays) };
 }
 
-export function fallbackMonth(year, month, location, methodId) {
+export function fallbackMonth(year, month, location, methodId, hijriOffsetDays = 0) {
   const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return Array.from({ length }, (_, index) => {
     const day = index + 1;
     const date = civilNoon(year, month, day, location.timeZone);
-    return { day, date, hijri: hijriParts(date, location.timeZone), timings: calculateTimings(location, date, methodId) };
+    return { day, date, hijri: hijriParts(date, location.timeZone, hijriOffsetDays), timings: calculateTimings(location, date, methodId) };
   });
 }
 
 // Reject incomplete, duplicated, wrong-month or wrong-time-zone responses;
 // the local calculation remains available if the provider is unavailable.
-export function parseApiMonth(body, year, month, location, methodId) {
+export function parseApiMonth(body, year, month, location, methodId, hijriOffsetDays = 0) {
   const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (body?.code !== 200 || !Array.isArray(body.data) || body.data.length !== length) return null;
   const rows = [];
+  const offset = Number(hijriOffsetDays) || 0;
   for (const item of body.data) {
     const match = String(item?.date?.gregorian?.date || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
     const day = Number(match?.[1]);
@@ -53,9 +55,12 @@ export function parseApiMonth(body, year, month, location, methodId) {
     const hDay = Number(rawHijri?.day); const hMonth = Number(rawHijri?.month?.number); const hYear = Number(rawHijri?.year);
     if (!Number.isInteger(hDay) || hDay < 1 || hDay > 30 || !Number.isInteger(hMonth) || hMonth < 1 || hMonth > 12
       || !Number.isInteger(hYear) || !rawHijri.month?.ar) return null;
+    const date = civilNoon(year, month, day, location.timeZone);
+    const hijri = offset !== 0
+      ? hijriParts(date, location.timeZone, offset)
+      : { day: hDay, month: hMonth, year: hYear, label: `${toArabic(hDay)} ${rawHijri.month.ar} ${toArabic(hYear)} هـ` };
     rows.push({
-      day, date: civilNoon(year, month, day, location.timeZone), timings: item.timings,
-      hijri: { day: hDay, month: hMonth, year: hYear, label: `${toArabic(hDay)} ${rawHijri.month.ar} ${toArabic(hYear)} هـ` },
+      day, date, timings: item.timings, hijri,
     });
   }
   return rows.sort((a, b) => a.day - b.day);

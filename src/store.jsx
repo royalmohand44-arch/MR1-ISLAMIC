@@ -4,11 +4,18 @@ import { App as CapApp } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhkar, chapters, fallbackReciters, juzs } from './data';
-import { audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer, formatHijri, getMoshaf, localDayKey, METHODS, toArabic } from './lib';
+import {
+  audioUrl, calculateTimings, CITIES, cleanTime, dateKey, findNextPrayer,
+  formatHijri, getMoshaf, localDayKey, METHODS, resolvedAdhkarSchedule, toArabic,
+} from './lib';
 import { validStoredCity } from './cities';
 import { createPracticeSession, nextPracticeStep, practiceAudioUrl } from './practice';
 import { parseTanzilText, verifyTanzilText } from './quranText';
-import { DEFAULT_TASBIH, normalizeDhikrProgress, normalizeFavorites, normalizeLastRead, normalizePrayerMethod, normalizeTasbih } from './persistedState';
+import {
+  DEFAULT_KHATMAH, DEFAULT_TASBIH, DEFAULT_TRACKER,
+  normalizeDhikrProgress, normalizeFavorites, normalizeKhatmah, normalizeLastRead,
+  normalizePrayerMethod, normalizeTasbih, normalizeTracker,
+} from './persistedState';
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_STORAGE_KEY } from './settings';
 import { useTheme } from './theme';
 import { supabase } from './supabase';
@@ -24,9 +31,9 @@ import {
 } from './offline';
 import {
   checkDueWebTriggers, getPermissionStates, hasNativeOverlayBridge, launchNativeAdhanPreview,
-  pickPeriodicDhikr, playAdhanSound, playDhikrSound, requestExactAlarmPermission,
-  requestNotificationPermission, requestOverlayPermission, scheduleAppNotifications,
-  showInstantNotification, stopAdhanSound, stopDhikrSound,
+  pickPeriodicDhikr, playAdhanSound, playDhikrSound, playReminderClip,
+  requestBatteryOptimizationAccess, requestExactAlarmPermission, requestNotificationPermission,
+  requestOverlayPermission, scheduleAppNotifications, showInstantNotification, stopAdhanSound, stopDhikrSound,
 } from './notifications';
 import { isNativeOrInstalledApp } from './install';
 
@@ -47,6 +54,14 @@ function useStoredState(key, initial, normalize = (value) => value) {
   return [value, setValue];
 }
 
+function initialCachedReciters() {
+  try {
+    const cached = JSON.parse(localStorage.getItem('mr1-reciters-cache') || 'null');
+    if (Array.isArray(cached) && cached.length) return cached;
+  } catch { /* ignore */ }
+  return fallbackReciters;
+}
+
 export function AppProvider({ children }) {
   const online = useOnlineStatus();
   const { theme, setTheme } = useTheme();
@@ -61,6 +76,7 @@ export function AppProvider({ children }) {
     location: 'prompt',
     overlay: 'unsupported',
     exactAlarm: 'unsupported',
+    batteryOptimization: 'unsupported',
   });
 
   // Save a built-in city ID or a public GeoNames city center, never device GPS.
@@ -87,12 +103,14 @@ export function AppProvider({ children }) {
   const [lastRead, setLastRead] = useStoredState('mr1-last-read', null, (value) => normalizeLastRead(value, chapters));
   const [dhikrProgress, setDhikrProgress] = useStoredState('mr1-dhikr-progress', () => ({ date: localDayKey(), values: {} }), (value) => normalizeDhikrProgress(value, localDayKey()));
   const [tasbih, setTasbih] = useStoredState('mr1-tasbih', DEFAULT_TASBIH, normalizeTasbih);
+  const [tracker, setTracker] = useStoredState('mr1-ibadah-tracker', () => structuredClone(DEFAULT_TRACKER), normalizeTracker);
+  const [khatmah, setKhatmah] = useStoredState('mr1-khatmah-plan', () => structuredClone(DEFAULT_KHATMAH), normalizeKhatmah);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const [quran, setQuran] = useState(null);
   const [quranError, setQuranError] = useState(false);
   const quranPromise = useRef(null);
-  const [reciters, setReciters] = useState(fallbackReciters);
+  const [reciters, setReciters] = useState(() => initialCachedReciters());
   const [reciterStatus, setReciterStatus] = useState('loading');
   const [selectedReciterId, setSelectedReciterId] = useState(123);
   const [selectedSurah, setSelectedSurah] = useState(1);
@@ -103,6 +121,7 @@ export function AppProvider({ children }) {
   const [audioError, setAudioError] = useState('');
   const [practice, setPractice] = useState(null);
   const practiceRef = useRef(null);
+  const pageRecitationQueueRef = useRef(null);
   const audioRef = useRef(null);
   const audioRequest = useRef(0);
   const activeObjectUrl = useRef(null);
@@ -130,19 +149,23 @@ export function AppProvider({ children }) {
   const pendingSignupRef = useRef(false);
   const syncTimerRef = useRef(null);
   const stateRef = useRef(null);
-  stateRef.current = { favorites, lastRead, tasbih, dhikrProgress, settings, location, methodId, theme };
+  stateRef.current = { favorites, lastRead, tasbih, dhikrProgress, tracker, khatmah, settings, location, methodId, theme };
 
+  // Defer offline readiness probes slightly so first paint is never delayed
   useEffect(() => {
-    isMushafOfflineReady().then((ready) => setMushafOffline(ready)).catch(() => {});
-    isTafsirOfflineReady().then((ready) => setTafsirOffline(ready)).catch(() => {});
+    const t = window.setTimeout(() => {
+      isMushafOfflineReady().then((ready) => setMushafOffline(ready)).catch(() => {});
+      isTafsirOfflineReady().then((ready) => setTafsirOffline(ready)).catch(() => {});
+    }, 180);
+    return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {
     const refreshPermissions = () => {
       getPermissionStates().then(setPermissions).catch(() => {});
     };
-    refreshPermissions();
-    if (typeof window === 'undefined') return undefined;
+    const t = window.setTimeout(refreshPermissions, 220);
+    if (typeof window === 'undefined') return () => window.clearTimeout(t);
     window.addEventListener('focus', refreshPermissions);
     let appListener = null;
     if (Capacitor.isNativePlatform()) {
@@ -151,6 +174,7 @@ export function AppProvider({ children }) {
       }).then((handle) => { appListener = handle; }).catch(() => {});
     }
     return () => {
+      window.clearTimeout(t);
       window.removeEventListener('focus', refreshPermissions);
       appListener?.remove?.().catch?.(() => {});
     };
@@ -271,6 +295,7 @@ export function AppProvider({ children }) {
   const timings = isLivePrayer ? apiPrayer.today : fallbackToday;
   const tomorrowTimings = isLivePrayer ? apiPrayer.tomorrow : fallbackTomorrow;
   const nextPrayer = findNextPrayer(timings, tomorrowTimings, now, location.timeZone);
+  const adhkarSchedule = useMemo(() => resolvedAdhkarSchedule(settings, timings), [settings, timings]);
 
   useEffect(() => {
     if (!nextPrayer) return undefined;
@@ -279,10 +304,11 @@ export function AppProvider({ children }) {
     return () => window.clearTimeout(timer);
   }, [nextPrayer?.key, nextPrayer?.remaining, nextPrayer?.tomorrow, now]);
 
-  const hijri = isLivePrayer ? apiPrayer.hijri : null;
+  const hijriOffset = Number(settings.hijriOffsetDays) || 0;
+  const hijri = isLivePrayer && hijriOffset === 0 ? apiPrayer.hijri : null;
   const hijriDate = hijri?.day && hijri?.month?.ar && hijri?.year
     ? `${toArabic(Number(hijri.day))} ${hijri.month.ar} ${toArabic(Number(hijri.year))} هـ`
-    : formatHijri(now, location.timeZone);
+    : formatHijri(now, location.timeZone, hijriOffset);
   const currentMethod = METHODS.find((item) => item.id === Number(methodId)) || METHODS[0];
 
   const locate = useCallback(async ({ silent = false } = {}) => {
@@ -329,7 +355,7 @@ export function AppProvider({ children }) {
     );
   }, [notify]);
 
-  // Native launch permissions + notification tap routing & live adhan overlay
+  // Native launch permissions + notification tap routing & live adhan overlay (deferred cleanly so startup stays instant)
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return undefined;
     let actionHandle = null;
@@ -354,7 +380,7 @@ export function AppProvider({ children }) {
           timeLabel: extra.timeLabel || '',
         });
         setAdhanPlaying(true);
-        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false));
+        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false), settings.adhanVoice);
       } else if (extra?.kind === 'periodic-dhikr') {
         setActiveAlert({
           kind: 'periodic-dhikr',
@@ -365,18 +391,20 @@ export function AppProvider({ children }) {
         });
       }
     }).then((listener) => { recvHandle = listener; }).catch(() => {});
+
+    let initTimer = null;
     if (!settings.onboardingDone) {
-      (async () => {
+      initTimer = window.setTimeout(async () => {
         const notifStatus = await requestNotificationPermission();
         updateSettings({
           onboardingDone: true,
           notificationsEnabled: notifStatus === 'granted',
         });
-        await locate({ silent: true });
         setPermissions(await getPermissionStates());
-      })();
+      }, 650);
     }
     return () => {
+      if (initTimer) window.clearTimeout(initTimer);
       actionHandle?.remove?.().catch?.(() => {});
       recvHandle?.remove?.().catch?.(() => {});
     };
@@ -394,11 +422,14 @@ export function AppProvider({ children }) {
     return () => navigator.serviceWorker.removeEventListener('message', handler);
   }, []);
 
-  // Sync native scheduled notifications when relevant state changes
+  // Sync native scheduled notifications in the background without blocking startup render
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    scheduleAppNotifications({ settings, location, methodId });
-  }, [settings, location, methodId]);
+    if (!Capacitor.isNativePlatform()) return undefined;
+    const timer = window.setTimeout(() => {
+      scheduleAppNotifications({ settings, location, methodId, timings });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [settings, location, methodId, timings]);
 
   // Web foreground prayer & adhkar trigger watcher
   useEffect(() => {
@@ -415,14 +446,19 @@ export function AppProvider({ children }) {
           timeLabel: due.timeLabel || '',
         });
         setAdhanPlaying(true);
-        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false));
+        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false), settings.adhanVoice);
+      } else if (due.playClip) {
+        playReminderClip(due.playClip, settings.adhanVolume);
       } else if (due.playDhikrVoice) {
         playDhikrSound(due.phraseId || 'salawat', settings.periodicDhikrVolume);
       }
     };
-    check();
-    const timer = window.setInterval(check, 15000);
-    return () => window.clearInterval(timer);
+    const startTimer = window.setTimeout(check, 500);
+    const interval = window.setInterval(check, 15000);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(interval);
+    };
   }, [settings, timings, location.timeZone]);
 
   const requestPermissionsFlow = useCallback(async ({ askLocation = true } = {}) => {
@@ -439,6 +475,7 @@ export function AppProvider({ children }) {
 
   const previewAdhan = useCallback((options = {}) => {
     const showOverlay = options?.fullscreen !== false;
+    const voiceId = options?.voiceId || settings.adhanVoice;
     if (adhanPlaying && !showOverlay) {
       stopAdhanSound();
       setAdhanPlaying(false);
@@ -453,13 +490,13 @@ export function AppProvider({ children }) {
       });
     }
     setAdhanPlaying(true);
-    playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false)).then((ok) => {
+    playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false), voiceId).then((ok) => {
       if (!ok) {
         setAdhanPlaying(false);
         if (!showOverlay) notify('اضغط مرة أخرى لتشغيل صوت الأذان');
       }
     });
-  }, [adhanPlaying, nextPrayer, notify, settings.adhanVolume, timings]);
+  }, [adhanPlaying, nextPrayer, notify, settings.adhanVoice, settings.adhanVolume, timings]);
 
   const stopAdhan = useCallback(() => {
     stopAdhanSound();
@@ -498,6 +535,12 @@ export function AppProvider({ children }) {
     return ok;
   }, [notify]);
 
+  const requestBatteryAccess = useCallback(() => {
+    const ok = requestBatteryOptimizationAccess();
+    if (ok) notify('اختر «غير مقيد / السماح» لتعمل تنبيهات الأذان دومًا في الخلفية');
+    return ok;
+  }, [notify]);
+
   const previewNativeAdhan = useCallback(() => {
     const key = nextPrayer?.key || 'Dhuhr';
     const label = nextPrayer?.label || 'الظهر';
@@ -506,12 +549,13 @@ export function AppProvider({ children }) {
       prayerLabel: label,
       timeLabel,
       locationLabel: location?.label || 'موقعك الحالي',
+      voiceId: settings.adhanVoice,
       volume: settings.adhanVolume,
     });
     if (!launched) {
       previewAdhan({ fullscreen: true });
     }
-  }, [location?.label, nextPrayer, previewAdhan, settings.adhanVolume, timings]);
+  }, [location?.label, nextPrayer, previewAdhan, settings.adhanVoice, settings.adhanVolume, timings]);
 
   const ensureQuran = useCallback(() => {
     if (!quranPromise.current) {
@@ -542,22 +586,30 @@ export function AppProvider({ children }) {
     return body.data.ayahs.map((ayah) => ({ chapter: Number(id), verse: ayah.numberInSurah, text: ayah.text.trim() }));
   }, [ensureQuran]);
 
+  // Delay external reciter catalogue fetch slightly so initial boot is instant
   useEffect(() => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
-    fetch('https://www.mp3quran.net/api/v3/reciters?language=ar', { signal: controller.signal })
-      .then((response) => { if (!response.ok) throw new Error('Reciters unavailable'); return response.json(); })
-      .then((data) => {
-        if (!Array.isArray(data.reciters) || !data.reciters.length) throw new Error('Invalid reciters');
-        const valid = data.reciters.filter((reciter) => reciter.id && reciter.name && reciter.moshaf?.some((moshaf) => /^https:\/\//.test(moshaf.server || '')));
-        if (!valid.length) throw new Error('Invalid reciters');
-        setReciters(valid);
-        setReciterStatus('live');
-        try { localStorage.setItem('mr1-reciters-cache', JSON.stringify(valid.slice(0, 60))); } catch { /* ignore */ }
-      })
-      .catch(() => setReciterStatus('fallback'))
-      .finally(() => window.clearTimeout(timeout));
-    return () => { window.clearTimeout(timeout); controller.abort(); };
+    let timeout = null;
+    const kickTimer = window.setTimeout(() => {
+      timeout = window.setTimeout(() => controller.abort(), 8000);
+      fetch('https://www.mp3quran.net/api/v3/reciters?language=ar', { signal: controller.signal })
+        .then((response) => { if (!response.ok) throw new Error('Reciters unavailable'); return response.json(); })
+        .then((data) => {
+          if (!Array.isArray(data.reciters) || !data.reciters.length) throw new Error('Invalid reciters');
+          const valid = data.reciters.filter((reciter) => reciter.id && reciter.name && reciter.moshaf?.some((moshaf) => /^https:\/\//.test(moshaf.server || '')));
+          if (!valid.length) throw new Error('Invalid reciters');
+          setReciters(valid);
+          setReciterStatus('live');
+          try { localStorage.setItem('mr1-reciters-cache', JSON.stringify(valid.slice(0, 60))); } catch { /* ignore */ }
+        })
+        .catch(() => setReciterStatus('fallback'))
+        .finally(() => { if (timeout) window.clearTimeout(timeout); });
+    }, 450);
+    return () => {
+      window.clearTimeout(kickTimer);
+      if (timeout) window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
   const downloadMushaf = useCallback(async () => {
@@ -589,11 +641,11 @@ export function AppProvider({ children }) {
       await downloadTafsirOffline((pct) => setTafsirDownloadProgress(pct));
       setTafsirOffline(true);
       setTafsirDownloadProgress(null);
-      notify('تم تحميل التفسير الميسّر وبيانات المدن للعمل دون إنترنت');
+      notify('تم تحميل التفسير والمكتبة وبيانات المدن للعمل دون إنترنت');
       return true;
     } catch {
       setTafsirDownloadProgress(null);
-      notify('تعذّر تحميل التفسير؛ تحقق من الاتصال وأعد المحاولة');
+      notify('تعذّر تحميل حزمة الأوفلاين؛ تحقق من الاتصال وأعد المحاولة');
       return false;
     }
   }, [tafsirDownloadProgress, notify]);
@@ -601,7 +653,7 @@ export function AppProvider({ children }) {
   const deleteTafsirOffline = useCallback(async () => {
     await removeTafsirOffline();
     setTafsirOffline(Capacitor.isNativePlatform());
-    notify('تم حذف حزمة التفسير المحفوظة');
+    notify('تم حذف حزمة التفسير والمكتبة المحفوظة');
   }, [notify]);
 
   const downloadAyahAudio = useCallback(async (reciterId, surah, ayah) => {
@@ -694,6 +746,59 @@ export function AppProvider({ children }) {
     notify('تمت إعادة عدّ أذكار هذه المجموعة');
   }, [progressDay, notify, setDhikrProgress]);
 
+  const updateTrackerDay = useCallback((dayStr, updater) => {
+    setTracker((old) => {
+      const prev = old?.days?.[dayStr] || {
+        prayers: { Fajr: '', Dhuhr: '', Asr: '', Maghrib: '', Isha: '' },
+        sunan: false,
+        duha: false,
+        witr: false,
+        morningAdhkar: false,
+        eveningAdhkar: false,
+        quranWird: false,
+      };
+      const nextDay = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      return normalizeTracker({ days: { ...(old?.days || {}), [dayStr]: nextDay } });
+    });
+  }, [setTracker]);
+
+  const startKhatmah = useCallback(({ totalDays = 30, startPage = 1 } = {}) => {
+    const start = Math.min(604, Math.max(1, Number(startPage) || 1));
+    const days = Math.min(365, Math.max(3, Number(totalDays) || 30));
+    setKhatmah(normalizeKhatmah({
+      active: true,
+      totalDays: days,
+      startDate: localDayKey(),
+      startPage: start,
+      currentPage: start,
+      completedDays: {},
+    }));
+    notify('تم بدء خطة الختمة بنجاح');
+  }, [notify, setKhatmah]);
+
+  const recordKhatmahProgress = useCallback((pageNumber, pagesReadCount = 1) => {
+    const today = localDayKey();
+    setKhatmah((old) => {
+      const clampedPage = Math.min(604, Math.max(1, Number(pageNumber) || old.currentPage || 1));
+      const prevCount = old?.completedDays?.[today] || 0;
+      return normalizeKhatmah({
+        ...old,
+        active: true,
+        startDate: old.startDate || today,
+        currentPage: clampedPage,
+        completedDays: {
+          ...(old.completedDays || {}),
+          [today]: Math.max(prevCount, Number(pagesReadCount) || 1),
+        },
+      });
+    });
+  }, [setKhatmah]);
+
+  const stopKhatmah = useCallback(() => {
+    setKhatmah(normalizeKhatmah(DEFAULT_KHATMAH));
+    notify('تم إيقاف خطة الختمة');
+  }, [notify, setKhatmah]);
+
   const updatePractice = useCallback((session) => {
     practiceRef.current = session;
     setPractice(session);
@@ -701,6 +806,7 @@ export function AppProvider({ children }) {
   const failAudio = useCallback(() => {
     setAudioPlaying(false);
     setAudioError('تعذّر تشغيل التلاوة. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
+    pageRecitationQueueRef.current = null;
     if (practiceRef.current?.status === 'active') updatePractice({ ...practiceRef.current, status: 'error' });
   }, [updatePractice]);
 
@@ -750,6 +856,7 @@ export function AppProvider({ children }) {
     const moshaf = getMoshaf(reciter);
     const src = audioUrl(moshaf, surah);
     if (!src || !audioRef.current) { setAudioError('هذه السورة غير متاحة في المصحف المختار.'); return; }
+    pageRecitationQueueRef.current = null;
     updatePractice(null);
     setSelectedReciterId(reciter.id);
     setSelectedSurah(Number(surah));
@@ -759,9 +866,33 @@ export function AppProvider({ children }) {
   const playAyah = useCallback((surah, ayah, reciterId = 'ar.alafasy') => {
     const src = practiceAudioUrl(reciterId, surah, ayah);
     if (!src || !audioRef.current) { setAudioError('تعذّر تشغيل هذه الآية.'); return; }
+    pageRecitationQueueRef.current = null;
     updatePractice(null);
     playTrack({ kind: 'ayah-single', reciter: 'تلاوة الآية', reciterId, surah: Number(surah), ayah: Number(ayah), src });
   }, [playTrack, updatePractice]);
+
+  const playAyahQueue = useCallback((items, reciterId = 'ar.alafasy', onAdvance) => {
+    if (!Array.isArray(items) || !items.length || !audioRef.current) return false;
+    updatePractice(null);
+    pageRecitationQueueRef.current = { items, index: 0, reciterId, onAdvance };
+    const first = items[0];
+    const src = practiceAudioUrl(reciterId, first.surah, first.ayah);
+    onAdvance?.(first);
+    playTrack({ kind: 'mushaf-page', reciter: 'تلاوة الصفحة', reciterId, surah: first.surah, ayah: first.ayah, src });
+    return true;
+  }, [playTrack, updatePractice]);
+
+  const stopPageRecitation = useCallback(() => {
+    pageRecitationQueueRef.current = null;
+    ++audioRequest.current;
+    revokeActiveObjectUrl();
+    const audio = audioRef.current;
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+    setTrack(null);
+    setAudioPlaying(false);
+    setAudioTime(0);
+    setAudioDuration(0);
+  }, [revokeActiveObjectUrl]);
 
   const practiceTrack = (session) => ({
     kind: 'ayah',
@@ -773,6 +904,7 @@ export function AppProvider({ children }) {
   });
 
   const startPractice = useCallback((practiceSettings) => {
+    pageRecitationQueueRef.current = null;
     const session = createPracticeSession(practiceSettings);
     if (!session || !audioRef.current) return false;
     updatePractice(session);
@@ -791,6 +923,24 @@ export function AppProvider({ children }) {
   }, [revokeActiveObjectUrl, updatePractice]);
 
   const finishAudio = useCallback(() => {
+    const queue = pageRecitationQueueRef.current;
+    if (queue) {
+      const nextIdx = queue.index + 1;
+      if (nextIdx < queue.items.length) {
+        queue.index = nextIdx;
+        const item = queue.items[nextIdx];
+        queue.onAdvance?.(item);
+        const src = practiceAudioUrl(queue.reciterId, item.surah, item.ayah);
+        playTrack({ kind: 'mushaf-page', reciter: 'تلاوة الصفحة', reciterId: queue.reciterId, surah: item.surah, ayah: item.ayah, src });
+        return;
+      }
+      pageRecitationQueueRef.current = null;
+      queue.onAdvance?.(null);
+      setAudioPlaying(false);
+      setTrack(null);
+      return;
+    }
+
     const current = practiceRef.current;
     if (!current || current.status !== 'active') { setAudioPlaying(false); return; }
     const next = nextPracticeStep(current);
@@ -883,6 +1033,8 @@ export function AppProvider({ children }) {
         setLastRead(merged.lastRead);
         setTasbih(merged.tasbih);
         setDhikrProgress(merged.dhikrProgress);
+        setTracker(merged.tracker);
+        setKhatmah(merged.khatmah);
         setSettings(merged.settings);
         if (merged.location) setLocationState(merged.location);
         setMethodId(merged.methodId);
@@ -898,7 +1050,7 @@ export function AppProvider({ children }) {
       hydratedUserRef.current = null;
       setSyncStatus(online ? 'error' : 'offline');
     }
-  }, [online, setFavorites, setLastRead, setTasbih, setDhikrProgress, setSettings, setMethodId, setTheme]);
+  }, [online, setFavorites, setLastRead, setTasbih, setDhikrProgress, setTracker, setKhatmah, setSettings, setMethodId, setTheme]);
 
   useEffect(() => {
     let mounted = true;
@@ -944,7 +1096,7 @@ export function AppProvider({ children }) {
       }
     }, 1200);
     return () => window.clearTimeout(syncTimerRef.current);
-  }, [user?.id, online, favorites, lastRead, tasbih, dhikrProgress, settings, location, methodId, theme]);
+  }, [user?.id, online, favorites, lastRead, tasbih, dhikrProgress, tracker, khatmah, settings, location, methodId, theme]);
 
   const signInWithEmail = useCallback(async ({ email, password }) => {
     try {
@@ -1061,14 +1213,15 @@ export function AppProvider({ children }) {
 
   const value = {
     online, now, hijriDate, location, setLocation, locationBusy, locate, methodId, setMethodId, currentMethod,
-    timings, tomorrowTimings, nextPrayer, prayerSource: isLivePrayer ? 'live' : apiPrayer.status === 'loading' ? 'loading' : 'offline',
+    timings, tomorrowTimings, nextPrayer, adhkarSchedule, prayerSource: isLivePrayer ? 'live' : apiPrayer.status === 'loading' ? 'loading' : 'offline',
     favorites, toggleFavorite, isFavorite, lastRead, setLastRead,
     dhikrProgress: progress, incrementDhikr, resetDhikr, tasbih, setTasbih,
+    tracker, updateTrackerDay, khatmah, startKhatmah, recordKhatmahProgress, stopKhatmah,
     chapters, juzs, adhkar, quran, quranError, ensureQuran, getSurah,
     reciters, reciterStatus, selectedReciterId, setSelectedReciterId, selectedSurah, setSelectedSurah,
-    track, audioPlaying, audioTime, audioDuration, audioError, playSurah, playAyah, toggleAudio, seekAudio,
+    track, audioPlaying, audioTime, audioDuration, audioError, playSurah, playAyah, playAyahQueue, stopPageRecitation, toggleAudio, seekAudio,
     practice, startPractice, stopPractice,
-    settings, updateSettings, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess,
+    settings, updateSettings, permissions, requestPermissionsFlow, requestOverlayAccess, requestExactAlarmAccess, requestBatteryAccess,
     hasNativeOverlay: hasNativeOverlayBridge(),
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,

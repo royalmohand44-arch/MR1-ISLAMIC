@@ -10,10 +10,30 @@ public final class AdhanPlayerHolder {
     private AdhanPlayerHolder() {}
 
     public static synchronized void start(Context context, float volume) {
+        start(context, "makkah", volume);
+    }
+
+    public static synchronized void start(Context context, String voiceId, float volume) {
+        stop();
+        if ("silent".equals(voiceId)) return;
+        int rawId;
+        if ("takbir".equals(voiceId)) {
+            rawId = R.raw.adhan_takbir;
+        } else if ("voice".equals(voiceId)) {
+            rawId = R.raw.adhan_voice;
+        } else if ("chime".equals(voiceId)) {
+            rawId = R.raw.adhan_chime;
+        } else {
+            rawId = R.raw.adhan_makkah;
+        }
+        startRaw(context, rawId, volume);
+    }
+
+    public static synchronized void startRaw(Context context, int rawResId, float volume) {
         stop();
         try {
             Context appCtx = context.getApplicationContext();
-            MediaPlayer mp = MediaPlayer.create(appCtx, R.raw.adhan_makkah);
+            MediaPlayer mp = MediaPlayer.create(appCtx, rawResId);
             if (mp == null) return;
             float clamped = Math.max(0.1f, Math.min(1.0f, volume));
             mp.setAudioAttributes(

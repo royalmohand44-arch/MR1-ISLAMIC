@@ -2,6 +2,15 @@ const CORE_CACHE = 'mr1-core-v3';
 const MUSHAF_CACHE = 'mr1-mushaf-offline-v1';
 const TAFSIR_CACHE = 'mr1-tafsir-offline-v1';
 
+const ON_DEMAND_OFFLINE_DATA = new Set([
+  '/data/tafsir-muyassar.json',
+  '/data/cities.json',
+  '/data/hadith-library.json',
+  '/data/asma-ul-husna.json',
+  '/data/duas-ruqyah.json',
+  '/data/asbab-nuzul.json',
+]);
+
 let manifestCache = null;
 
 async function getManifest() {
@@ -63,16 +72,23 @@ self.addEventListener('fetch', (event) => {
       return fetch(request);
     }
 
-    if (url.pathname === '/data/tafsir-muyassar.json' || url.pathname === '/data/cities.json') {
+    if (ON_DEMAND_OFFLINE_DATA.has(url.pathname)) {
       const tafsirCache = await caches.open(TAFSIR_CACHE);
       const downloaded = await tafsirCache.match(url.pathname);
       if (downloaded) return downloaded;
+      try {
+        const res = await fetch(request);
+        if (res && res.ok) tafsirCache.put(url.pathname, res.clone()).catch(() => {});
+        return res;
+      } catch {
+        throw new Error('Offline resource unavailable');
+      }
     }
 
     const coreCache = await caches.open(CORE_CACHE);
     try {
       const response = await fetch(request);
-      if (response && response.ok && manifest.core?.includes(url.pathname)) {
+      if (response && response.ok && (manifest.core?.includes(url.pathname) || /\/assets\/.*\.js$/.test(url.pathname))) {
         coreCache.put(url.pathname, response.clone()).catch(() => {});
       }
       return response;

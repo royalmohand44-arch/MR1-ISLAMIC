@@ -1,10 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Geolocation } from '@capacitor/geolocation';
-import { calculateTimings, cleanTime, PRAYERS, zonedParts } from './lib';
+import { ADHAN_VOICE_OPTIONS } from './settings';
+export { ADHAN_VOICE_OPTIONS };
+import { calculateTimings, cleanTime, PRAYERS, resolvedAdhkarSchedule, zonedParts } from './lib';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
-const ADHAN_AUDIO_SRC = `${BASE_URL}audio/adhan-makkah.mp3`;
 const NOTIFICATION_ICON = `${BASE_URL}icons/icon-192.png`;
 const ADHAN_CHANNEL_ID = 'mr1-adhan-v2';
 const ADHKAR_CHANNEL_ID = 'mr1-adhkar-v2';
@@ -35,24 +36,36 @@ export function pickPeriodicDhikr(phraseSetting = 'rotate', slotIndex = 0) {
   return DHIKR_REMINDER_OPTIONS[index];
 }
 
+export function resolveAdhanVoice(voiceId = 'makkah') {
+  return ADHAN_VOICE_OPTIONS.find((v) => v.id === voiceId) || ADHAN_VOICE_OPTIONS[0];
+}
+
 let adhanPlayer = null;
 let dhikrPlayer = null;
 let channelsInitialized = false;
 
-export function getAdhanAudioElement() {
-  if (typeof Audio === 'undefined') return null;
-  if (!adhanPlayer) {
-    adhanPlayer = new Audio(ADHAN_AUDIO_SRC);
-    adhanPlayer.preload = 'none';
+export function playAdhanSound(volume = 0.9, onEnd, voiceId = 'makkah') {
+  if (typeof Audio === 'undefined') return Promise.resolve(false);
+  const voice = resolveAdhanVoice(voiceId);
+  if (!voice.file) {
+    onEnd?.();
+    return Promise.resolve(true);
   }
-  return adhanPlayer;
+  stopAdhanSound();
+  const src = `${BASE_URL}${voice.file}`;
+  const player = new Audio(src);
+  player.preload = 'none';
+  player.volume = Math.min(1, Math.max(0.1, Number(volume) || 0.9));
+  player.onended = () => onEnd?.();
+  player.onerror = () => onEnd?.();
+  adhanPlayer = player;
+  return player.play().then(() => true).catch(() => false);
 }
 
-export function playAdhanSound(volume = 0.9, onEnd) {
-  const player = getAdhanAudioElement();
-  if (!player) return Promise.resolve(false);
+export function playReminderClip(relativeFile, volume = 0.9, onEnd) {
+  if (typeof Audio === 'undefined' || !relativeFile) return Promise.resolve(false);
+  const player = new Audio(`${BASE_URL}${relativeFile}`);
   player.volume = Math.min(1, Math.max(0.1, Number(volume) || 0.9));
-  player.currentTime = 0;
   player.onended = () => onEnd?.();
   player.onerror = () => onEnd?.();
   return player.play().then(() => true).catch(() => false);
@@ -125,8 +138,28 @@ export function requestExactAlarmPermission() {
   return false;
 }
 
-export function launchNativeAdhanPreview({ prayerLabel = 'الظهر', timeLabel = '', locationLabel = 'موقعك الحالي', volume = 0.9 } = {}) {
+export function requestBatteryOptimizationAccess() {
   try {
+    if (window.Mr1Native?.requestBatteryOptimizationExemption) {
+      window.Mr1Native.requestBatteryOptimizationExemption();
+      return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
+export function launchNativeAdhanPreview({ prayerLabel = 'الظهر', timeLabel = '', locationLabel = 'موقعك الحالي', voiceId = 'makkah', volume = 0.9 } = {}) {
+  try {
+    if (window.Mr1Native?.launchAdhanPreviewWithVoice) {
+      window.Mr1Native.launchAdhanPreviewWithVoice(
+        String(prayerLabel || 'الصلاة'),
+        String(timeLabel || ''),
+        String(locationLabel || 'موقعك الحالي'),
+        String(voiceId || 'makkah'),
+        Number(volume) || 0.9,
+      );
+      return true;
+    }
     if (window.Mr1Native?.launchAdhanPreview) {
       window.Mr1Native.launchAdhanPreview(
         String(prayerLabel || 'الصلاة'),
@@ -145,6 +178,7 @@ export async function getPermissionStates() {
   let location = 'prompt';
   let overlay = 'unsupported';
   let exactAlarm = 'unsupported';
+  let batteryOptimization = 'unsupported';
   if (Capacitor.isNativePlatform()) {
     try {
       const notif = await LocalNotifications.checkPermissions();
@@ -161,8 +195,11 @@ export async function getPermissionStates() {
       try {
         exactAlarm = window.Mr1Native.canScheduleExactAlarms() ? 'granted' : 'denied';
       } catch { exactAlarm = 'prompt'; }
+      try {
+        batteryOptimization = window.Mr1Native.isIgnoringBatteryOptimizations?.() ? 'granted' : 'denied';
+      } catch { batteryOptimization = 'prompt'; }
     }
-    return { notifications, location, overlay, exactAlarm };
+    return { notifications, location, overlay, exactAlarm, batteryOptimization };
   }
   if (typeof Notification !== 'undefined') {
     notifications = Notification.permission === 'default' ? 'prompt' : Notification.permission;
@@ -173,7 +210,7 @@ export async function getPermissionStates() {
       location = status.state;
     } catch { location = 'prompt'; }
   }
-  return { notifications, location, overlay, exactAlarm };
+  return { notifications, location, overlay, exactAlarm, batteryOptimization };
 }
 
 export async function requestNotificationPermission() {
@@ -245,14 +282,35 @@ function zonedDateForClock(baseDate, timeZone, timeStr, offsetDays = 0, subtract
   return new Date(instant);
 }
 
-export async function scheduleAppNotifications({ settings, location, methodId }) {
+export async function scheduleAppNotifications({ settings, location, methodId, timings }) {
   if (!Capacitor.isNativePlatform()) return;
   try {
+    const nativeBridge = hasNativeOverlayBridge() ? window.Mr1Native : null;
+    if (nativeBridge?.savePrayerConfig) {
+      try {
+        nativeBridge.savePrayerConfig(JSON.stringify({
+          latitude: location?.latitude ?? 30.46083,
+          longitude: location?.longitude ?? 31.1875,
+          methodId: Number(methodId) || 5,
+          timeZone: location?.timeZone || 'Africa/Cairo',
+          locationLabel: location?.label || 'بنها، مصر',
+          notificationsEnabled: Boolean(settings?.notificationsEnabled),
+          adhanAudioEnabled: Boolean(settings?.adhanAudioEnabled),
+          adhanVoice: settings?.adhanVoice || 'makkah',
+          adhanVolume: Number(settings?.adhanVolume) || 0.9,
+          prayerReminderOffset: Number(settings?.prayerReminderOffset) || 0,
+          preAdhanAlertMinutes: Number(settings?.preAdhanAlertMinutes) || 0,
+          iqamaAlertMinutes: Number(settings?.iqamaAlertMinutes) || 0,
+          hijriOffsetDays: Number(settings?.hijriOffsetDays) || 0,
+          prayerAlerts: settings?.prayerAlerts || {},
+        }));
+      } catch { /* ignore */ }
+    }
+
     const pending = await LocalNotifications.getPending();
     if (pending.notifications?.length) {
       await LocalNotifications.cancel({ notifications: pending.notifications.map((item) => ({ id: item.id })) });
     }
-    const nativeBridge = hasNativeOverlayBridge() ? window.Mr1Native : null;
     if (!settings?.notificationsEnabled) {
       try { nativeBridge?.cancelAdhanAlarms?.(); } catch { /* ignore */ }
       return;
@@ -265,73 +323,52 @@ export async function scheduleAppNotifications({ settings, location, methodId })
     await ensureNativeChannels();
 
     const notifications = [];
-    const nativeAdhanAlarms = [];
     const now = new Date();
     const offset = Number(settings.prayerReminderOffset) || 0;
+    const voice = resolveAdhanVoice(settings.adhanVoice);
     let idCounter = 1000;
-    let nativeAlarmId = 8100;
 
-    // Schedule upcoming 3 days of prayers
-    for (let dayOffset = 0; dayOffset < 3; dayOffset += 1) {
-      const timings = calculateTimings(location, now, methodId, dayOffset);
-      for (const prayer of PRAYERS) {
-        if (!settings.prayerAlerts?.[prayer.key]) continue;
-        const at = zonedDateForClock(now, location.timeZone, timings[prayer.key], dayOffset, offset);
-        if (!at || at.getTime() <= Date.now() + 5000) continue;
-        const playAdhan = Boolean(settings.adhanAudioEnabled && offset === 0);
-
-        // On Android, native AlarmManager + AdhanAlarmReceiver renders the full mosque screen
-        // over lockscreen/other apps (using SYSTEM_ALERT_WINDOW) and manages alarm audio cleanly.
-        if (nativeBridge && offset === 0) {
-          nativeAdhanAlarms.push({
-            id: nativeAlarmId++,
-            at: at.getTime(),
-            prayerLabel: prayer.label,
-            timeLabel: cleanTime(timings[prayer.key]),
-            locationLabel: location?.label || 'موقعك الحالي',
-            volume: Number(settings.adhanVolume) || 0.9,
-            playAdhan,
+    // Schedule via LocalNotifications if offset != 0 or on non-Android native platforms
+    if (!nativeBridge || offset !== 0) {
+      for (let dayOffset = 0; dayOffset < 3; dayOffset += 1) {
+        const dayTimings = calculateTimings(location, now, methodId, dayOffset);
+        for (const prayer of PRAYERS) {
+          if (!settings.prayerAlerts?.[prayer.key]) continue;
+          const at = zonedDateForClock(now, location.timeZone, dayTimings[prayer.key], dayOffset, offset);
+          if (!at || at.getTime() <= Date.now() + 5000) continue;
+          const playAdhan = Boolean(settings.adhanAudioEnabled && offset === 0 && voice.raw);
+          notifications.push({
+            id: idCounter++,
+            title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
+            body: offset
+              ? `متبقي ${offset} دقائق على أذان ${prayer.label} في ${location.label}`
+              : `حيّ على الصلاة — موعد صلاة ${prayer.label} في ${location.label}`,
+            schedule: { at, allowWhileIdle: true },
+            channelId: playAdhan ? ADHAN_CHANNEL_ID : ADHKAR_CHANNEL_ID,
+            smallIcon: 'ic_stat_mr1',
+            iconColor: '#2F4B3E',
+            sound: playAdhan ? `${voice.raw}.${voice.id === 'chime' ? 'wav' : 'mp3'}` : undefined,
+            extra: {
+              route: '/prayer',
+              kind: playAdhan ? 'adhan' : 'prayer',
+              prayer: prayer.key,
+              prayerLabel: prayer.label,
+              timeLabel: dayTimings[prayer.key],
+            },
           });
-          continue;
         }
-
-        notifications.push({
-          id: idCounter++,
-          title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
-          body: offset
-            ? `متبقي ${offset} دقائق على أذان ${prayer.label} في ${location.label}`
-            : `حيّ على الصلاة — موعد صلاة ${prayer.label} في ${location.label}`,
-          schedule: { at, allowWhileIdle: true },
-          channelId: playAdhan ? ADHAN_CHANNEL_ID : ADHKAR_CHANNEL_ID,
-          smallIcon: 'ic_stat_mr1',
-          iconColor: '#2F4B3E',
-          sound: playAdhan ? 'adhan_makkah.mp3' : undefined,
-          extra: {
-            route: '/prayer',
-            kind: playAdhan ? 'adhan' : 'prayer',
-            prayer: prayer.key,
-            prayerLabel: prayer.label,
-            timeLabel: timings[prayer.key],
-          },
-        });
       }
     }
 
-    if (nativeBridge) {
-      try {
-        if (nativeAdhanAlarms.length) nativeBridge.scheduleAdhanAlarms(JSON.stringify(nativeAdhanAlarms));
-        else nativeBridge.cancelAdhanAlarms();
-      } catch { /* ignore */ }
-    }
-
-    // Daily repeating Adhkar notifications
+    // Daily repeating Adhkar notifications (synced with Fajr/Asr when enabled)
+    const resolved = resolvedAdhkarSchedule(settings, timings);
     const adhkarSpecs = [
       { id: 2001, key: 'morning', title: 'أذكار الصباح', body: 'ابدأ يومك بحفظ الله وذكره.', route: '/adhkar/1' },
       { id: 2002, key: 'evening', title: 'أذكار المساء', body: 'حصّن مساءك بأذكار المساء.', route: '/adhkar/1' },
       { id: 2003, key: 'sleep', title: 'أذكار النوم', body: 'اختم يومك بسكينة أذكار النوم.', route: '/adhkar/2' },
     ];
     for (const spec of adhkarSpecs) {
-      const item = settings.adhkarReminders?.[spec.key];
+      const item = resolved[spec.key];
       if (!item?.enabled) continue;
       const [hour, minute] = String(item.time || '06:00').split(':').map(Number);
       notifications.push({
@@ -374,7 +411,6 @@ export async function scheduleAppNotifications({ settings, location, methodId })
       try {
         await LocalNotifications.schedule({ notifications });
       } catch {
-        // Fallback without allowWhileIdle if exact alarm permission is restricted
         const relaxed = notifications.map((item) => ({
           ...item,
           schedule: item.schedule?.at ? { at: item.schedule.at } : { on: item.schedule?.on, repeats: item.schedule?.repeats },
@@ -449,12 +485,17 @@ export function checkDueWebTriggers({ settings, timings, now, timeZone }) {
   if (log.day !== dayTag) log = { day: dayTag, fired: {} };
 
   const offset = Number(settings.prayerReminderOffset) || 0;
+  const preMinutes = Number(settings.preAdhanAlertMinutes) || 0;
+  const iqamaMinutes = Number(settings.iqamaAlertMinutes) || 0;
+
   for (const prayer of PRAYERS) {
     if (!settings.prayerAlerts?.[prayer.key]) continue;
     const clean = cleanTime(timings?.[prayer.key]);
     if (!clean) continue;
     const [h, m] = clean.split(':').map(Number);
-    const triggerMinutes = h * 60 + m - offset;
+    const prayerMinutes = h * 60 + m;
+
+    const triggerMinutes = prayerMinutes - offset;
     const key = `prayer:${prayer.key}:${offset}`;
     if (nowMinutes === triggerMinutes && !log.fired[key]) {
       log.fired[key] = true;
@@ -467,18 +508,55 @@ export function checkDueWebTriggers({ settings, timings, now, timeZone }) {
         title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
         body: offset ? `متبقي ${offset} دقائق على أذان ${prayer.label}` : `حيّ على الصلاة — حان موعد صلاة ${prayer.label}`,
         route: '/prayer',
-        playAdhan: Boolean(settings.adhanAudioEnabled && offset === 0),
+        playAdhan: Boolean(settings.adhanAudioEnabled && offset === 0 && settings.adhanVoice !== 'silent'),
       };
+    }
+
+    if (preMinutes > 0 && offset === 0) {
+      const preKey = `pre:${prayer.key}:${preMinutes}`;
+      if (nowMinutes === prayerMinutes - preMinutes && !log.fired[preKey]) {
+        log.fired[preKey] = true;
+        try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
+        return {
+          kind: 'pre-adhan',
+          prayer: prayer.key,
+          prayerLabel: prayer.label,
+          title: `اقتربت صلاة ${prayer.label}`,
+          body: `متبقي ${preMinutes} دقائق على أذان ${prayer.label}`,
+          route: '/prayer',
+          playAdhan: false,
+          playClip: 'audio/pre-adhan-reminder.mp3',
+        };
+      }
+    }
+
+    if (iqamaMinutes > 0 && offset === 0) {
+      const iqamaKey = `iqama:${prayer.key}:${iqamaMinutes}`;
+      if (nowMinutes === prayerMinutes + iqamaMinutes && !log.fired[iqamaKey]) {
+        log.fired[iqamaKey] = true;
+        try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
+        return {
+          kind: 'iqama',
+          prayer: prayer.key,
+          prayerLabel: prayer.label,
+          title: `إقامة صلاة ${prayer.label}`,
+          body: `مضى ${iqamaMinutes} دقيقة على أذان ${prayer.label} — حان وقت الإقامة`,
+          route: '/prayer',
+          playAdhan: false,
+          playClip: 'audio/iqama-reminder.mp3',
+        };
+      }
     }
   }
 
+  const resolved = resolvedAdhkarSchedule(settings, timings);
   const adhkarList = [
     { key: 'morning', title: 'أذكار الصباح', body: 'حان موعد أذكار الصباح — ابدأ يومك بذكر الله.', route: '/adhkar/1' },
     { key: 'evening', title: 'أذكار المساء', body: 'حان موعد أذكار المساء — حصّن نفسك بذكر الله.', route: '/adhkar/1' },
     { key: 'sleep', title: 'أذكار النوم', body: 'حان موعد أذكار النوم — اختم يومك بسكينة.', route: '/adhkar/2' },
   ];
   for (const item of adhkarList) {
-    const config = settings.adhkarReminders?.[item.key];
+    const config = resolved[item.key];
     if (!config?.enabled) continue;
     const [h, m] = String(config.time || '').split(':').map(Number);
     if (!Number.isInteger(h) || !Number.isInteger(m)) continue;

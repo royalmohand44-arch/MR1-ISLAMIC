@@ -77,7 +77,7 @@ export default function Dashboard() {
     <div className="dashboard-main-grid">
       <PrayerTimesCard/>
       <section className="reading-card">
-        <div className="reading-content"><span className="reading-kicker"><Sparkles size={14}/> وَرْدُكَ الْيَوْمِيّ</span><h3>وللقرآن في القلب<br/>حياة أخرى</h3><p>اجعل لك مع القرآن موعدًا لا يغيب.</p><Link to="/mushaf">{lastRead ? 'تابع القراءة' : 'ابدأ القراءة'} <ArrowLeft size={15}/></Link><div className="reading-last">{lastRead ? 'آخر قراءة' : 'ابدأ رحلتك'} · سورة {lastChapter.name}</div></div>
+        <div className="reading-content"><span className="reading-kicker"><Sparkles size={14}/> وَرْدُكَ الْيَوْمِيّ</span><h3>وللقرآن في القلب<br/>حياة أخرى</h3><p>اجعل لك مع القرآن موعدًا لا يغيب.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}><Link to="/mushaf">{lastRead ? 'تابع القراءة' : 'ابدأ القراءة'} <ArrowLeft size={15}/></Link><Link to="/khatmah" style={{ opacity: 0.92 }}>خطة الختمة</Link><Link to="/tracker" style={{ opacity: 0.92 }}>متتبع العبادات</Link></div><div className="reading-last">{lastRead ? 'آخر قراءة' : 'ابدأ رحلتك'} · سورة {lastChapter.name}</div></div>
       </section>
     </div>
 
