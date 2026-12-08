@@ -30,7 +30,7 @@ for (const theme of ['dark', 'light']) {
     await page.getByRole('button', { name: 'ابدأ التكرار' }).click();
     await expect(page.locator('audio')).toHaveJSProperty('paused', false);
     await check('playing practice');
-    await page.getByRole('button', { name: 'المزيد' }).click();
-    await check('dock with current session');
+    await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' }).click();
+    await check('sections hub with active session');
   });
 }

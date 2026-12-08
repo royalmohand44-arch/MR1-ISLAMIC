@@ -4,7 +4,9 @@ import { Network } from '@capacitor/network';
 
 export const MUSHAF_CACHE_NAME = 'mr1-mushaf-offline-v1';
 export const AUDIO_CACHE_NAME = 'mr1-audio-offline-v1';
+export const TAFSIR_CACHE_NAME = 'mr1-tafsir-offline-v1';
 const MUSHAF_FLAG_KEY = 'mr1-mushaf-offline';
+const TAFSIR_FLAG_KEY = 'mr1-tafsir-offline';
 const AUDIO_INDEX_KEY = 'mr1-offline-audio-index';
 
 export function registerServiceWorker() {
@@ -44,6 +46,14 @@ export function readMushafOfflineFlag() {
   }
 }
 
+export function readTafsirOfflineFlag() {
+  try {
+    return localStorage.getItem(TAFSIR_FLAG_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export async function isMushafOfflineReady() {
   if (Capacitor.isNativePlatform()) return true;
   if (!readMushafOfflineFlag()) return false;
@@ -52,6 +62,19 @@ export async function isMushafOfflineReady() {
     const cache = await caches.open(MUSHAF_CACHE_NAME);
     const keys = await cache.keys();
     return keys.length >= 2;
+  } catch {
+    return false;
+  }
+}
+
+export async function isTafsirOfflineReady() {
+  if (Capacitor.isNativePlatform()) return true;
+  if (!readTafsirOfflineFlag()) return false;
+  if (typeof caches === 'undefined') return false;
+  try {
+    const cache = await caches.open(TAFSIR_CACHE_NAME);
+    const keys = await cache.keys();
+    return keys.length >= 1;
   } catch {
     return false;
   }
@@ -93,6 +116,32 @@ export async function downloadMushafOffline(onProgress) {
 export async function removeMushafOffline() {
   try { localStorage.removeItem(MUSHAF_FLAG_KEY); } catch { /* ignore */ }
   if (typeof caches !== 'undefined') await caches.delete(MUSHAF_CACHE_NAME);
+}
+
+export async function downloadTafsirOffline(onProgress) {
+  if (typeof caches === 'undefined') throw new Error('Cache API unavailable');
+  const base = import.meta.env.BASE_URL || '/';
+  const urls = [
+    `${base}data/tafsir-muyassar.json`,
+    `${base}data/cities.json`,
+  ];
+  const cache = await caches.open(TAFSIR_CACHE_NAME);
+  let done = 0;
+  for (const url of urls) {
+    onProgress?.(Math.max(10, Math.round((done / urls.length) * 100)));
+    const response = await fetch(url, { cache: 'reload' });
+    if (!response.ok) throw new Error(`Failed to fetch ${url}`);
+    await cache.put(url, response);
+    done += 1;
+    onProgress?.(Math.round((done / urls.length) * 100));
+  }
+  try { localStorage.setItem(TAFSIR_FLAG_KEY, 'true'); } catch { /* ignore */ }
+  return true;
+}
+
+export async function removeTafsirOffline() {
+  try { localStorage.removeItem(TAFSIR_FLAG_KEY); } catch { /* ignore */ }
+  if (typeof caches !== 'undefined') await caches.delete(TAFSIR_CACHE_NAME);
 }
 
 export function readOfflineAudioIndex() {
@@ -177,8 +226,6 @@ export async function resolvePlayableAudioSrc(url) {
     const cache = await caches.open(AUDIO_CACHE_NAME);
     const match = await cache.match(url);
     if (match) {
-      // On native Capacitor or browsers without SW range support, an object URL
-      // guarantees reliable offline playback and seeking.
       const blob = await match.blob();
       const objectUrl = URL.createObjectURL(blob);
       return { src: objectUrl, revoke: () => URL.revokeObjectURL(objectUrl), offlineCached: true };

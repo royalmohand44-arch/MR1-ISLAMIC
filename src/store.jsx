@@ -18,12 +18,14 @@ import {
 } from './cloudSync';
 import {
   audioOfflineKey, clearAllOfflineAudio, downloadAudioOffline, downloadMushafOffline,
-  isAudioOffline, isMushafOfflineReady, readMushafOfflineFlag, readOfflineAudioIndex,
-  removeAudioOffline, removeMushafOffline, resolvePlayableAudioSrc, useOnlineStatus,
+  downloadTafsirOffline, isAudioOffline, isMushafOfflineReady, isTafsirOfflineReady,
+  readMushafOfflineFlag, readOfflineAudioIndex, readTafsirOfflineFlag,
+  removeAudioOffline, removeMushafOffline, removeTafsirOffline, resolvePlayableAudioSrc, useOnlineStatus,
 } from './offline';
 import {
-  checkDueWebTriggers, getPermissionStates, playAdhanSound,
-  requestNotificationPermission, scheduleAppNotifications, showInstantNotification, stopAdhanSound,
+  checkDueWebTriggers, getPermissionStates, pickPeriodicDhikr, playAdhanSound,
+  playDhikrSound, requestNotificationPermission, scheduleAppNotifications,
+  showInstantNotification, stopAdhanSound, stopDhikrSound,
 } from './notifications';
 import { isNativeOrInstalledApp } from './install';
 
@@ -102,9 +104,12 @@ export function AppProvider({ children }) {
 
   const [mushafOffline, setMushafOffline] = useState(() => Capacitor.isNativePlatform() || readMushafOfflineFlag());
   const [mushafDownloadProgress, setMushafDownloadProgress] = useState(null);
+  const [tafsirOffline, setTafsirOffline] = useState(() => Capacitor.isNativePlatform() || readTafsirOfflineFlag());
+  const [tafsirDownloadProgress, setTafsirDownloadProgress] = useState(null);
   const [offlineAudio, setOfflineAudio] = useState(() => readOfflineAudioIndex());
   const [audioDownloading, setAudioDownloading] = useState({});
   const [adhanPlaying, setAdhanPlaying] = useState(false);
+  const [adhanOverlay, setAdhanOverlay] = useState(null);
   const [activeAlert, setActiveAlert] = useState(null);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [appInstalled, setAppInstalled] = useState(() => isNativeOrInstalledApp());
@@ -123,6 +128,7 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     isMushafOfflineReady().then((ready) => setMushafOffline(ready)).catch(() => {});
+    isTafsirOfflineReady().then((ready) => setTafsirOffline(ready)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -302,14 +308,42 @@ export function AppProvider({ children }) {
     );
   }, [notify]);
 
-  // Native launch permissions + notification tap routing
+  // Native launch permissions + notification tap routing & live adhan overlay
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return undefined;
-    let handle = null;
+    let actionHandle = null;
+    let recvHandle = null;
     LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
-      const route = event?.notification?.extra?.route;
-      if (route) window.location.hash = `#${route.startsWith('/') ? route : `/${route}`}`;
-    }).then((listener) => { handle = listener; }).catch(() => {});
+      const extra = event?.notification?.extra;
+      if (extra?.kind === 'adhan') {
+        setAdhanOverlay({
+          prayerKey: extra.prayer || extra.prayerKey || '',
+          prayerLabel: extra.prayerLabel || '',
+          timeLabel: extra.timeLabel || '',
+        });
+      }
+      if (extra?.route) window.location.hash = `#${extra.route.startsWith('/') ? extra.route : `/${extra.route}`}`;
+    }).then((listener) => { actionHandle = listener; }).catch(() => {});
+    LocalNotifications.addListener('localNotificationReceived', (notification) => {
+      const extra = notification?.extra;
+      if (extra?.kind === 'adhan') {
+        setAdhanOverlay({
+          prayerKey: extra.prayer || extra.prayerKey || '',
+          prayerLabel: extra.prayerLabel || '',
+          timeLabel: extra.timeLabel || '',
+        });
+        setAdhanPlaying(true);
+        playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false));
+      } else if (extra?.kind === 'periodic-dhikr') {
+        setActiveAlert({
+          kind: 'periodic-dhikr',
+          title: notification.title,
+          body: notification.body,
+          route: extra.route || '/tasbih',
+          phraseId: extra.phraseId || 'salawat',
+        });
+      }
+    }).then((listener) => { recvHandle = listener; }).catch(() => {});
     if (!settings.onboardingDone) {
       (async () => {
         const notifStatus = await requestNotificationPermission();
@@ -321,7 +355,10 @@ export function AppProvider({ children }) {
         setPermissions(await getPermissionStates());
       })();
     }
-    return () => { handle?.remove?.().catch?.(() => {}); };
+    return () => {
+      actionHandle?.remove?.().catch?.(() => {});
+      recvHandle?.remove?.().catch?.(() => {});
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Service worker notification click routing on Web
@@ -344,15 +381,22 @@ export function AppProvider({ children }) {
 
   // Web foreground prayer & adhkar trigger watcher
   useEffect(() => {
-    if (Capacitor.isNativePlatform() || !settings.notificationsEnabled) return undefined;
+    if (Capacitor.isNativePlatform()) return undefined;
     const check = () => {
       const due = checkDueWebTriggers({ settings, timings, now: new Date(), timeZone: location.timeZone });
       if (!due) return;
       setActiveAlert(due);
       showInstantNotification(due.title, due.body, due.route);
       if (due.playAdhan) {
+        setAdhanOverlay({
+          prayerKey: due.prayer || '',
+          prayerLabel: due.prayerLabel || '',
+          timeLabel: due.timeLabel || '',
+        });
         setAdhanPlaying(true);
         playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false));
+      } else if (due.playDhikrVoice) {
+        playDhikrSound(due.phraseId || 'salawat', settings.periodicDhikrVolume);
       }
     };
     check();
@@ -372,28 +416,51 @@ export function AppProvider({ children }) {
     return nextPerm;
   }, [locate, notify, settings.notificationsEnabled, updateSettings]);
 
-  const previewAdhan = useCallback(() => {
-    if (adhanPlaying) {
+  const previewAdhan = useCallback((options = {}) => {
+    const showOverlay = options?.fullscreen !== false;
+    if (adhanPlaying && !showOverlay) {
       stopAdhanSound();
       setAdhanPlaying(false);
+      setAdhanOverlay(null);
       return;
+    }
+    if (showOverlay) {
+      setAdhanOverlay({
+        prayerKey: nextPrayer?.key || 'Dhuhr',
+        prayerLabel: nextPrayer?.label || 'الظهر',
+        timeLabel: timings?.[nextPrayer?.key || 'Dhuhr'] || '',
+      });
     }
     setAdhanPlaying(true);
     playAdhanSound(settings.adhanVolume, () => setAdhanPlaying(false)).then((ok) => {
       if (!ok) {
         setAdhanPlaying(false);
-        notify('اضغط مرة أخرى لتشغيل صوت الأذان');
+        if (!showOverlay) notify('اضغط مرة أخرى لتشغيل صوت الأذان');
       }
     });
-  }, [adhanPlaying, notify, settings.adhanVolume]);
+  }, [adhanPlaying, nextPrayer, notify, settings.adhanVolume, timings]);
 
   const stopAdhan = useCallback(() => {
     stopAdhanSound();
     setAdhanPlaying(false);
   }, []);
 
+  const dismissAdhanOverlay = useCallback(() => {
+    stopAdhan();
+    setAdhanOverlay(null);
+  }, [stopAdhan]);
+
+  const previewPeriodicDhikr = useCallback((phraseId) => {
+    const chosen = pickPeriodicDhikr(phraseId || settings.periodicDhikrPhrase, 0);
+    playDhikrSound(chosen.id, settings.periodicDhikrVolume).then((ok) => {
+      if (ok) notify(`تذكير صوتي: ${chosen.label}`);
+      else notify('تعذّر تشغيل الصوت الآن');
+    });
+  }, [notify, settings.periodicDhikrPhrase, settings.periodicDhikrVolume]);
+
   const dismissAlert = useCallback(() => {
     stopAdhan();
+    stopDhikrSound();
     setActiveAlert(null);
   }, [stopAdhan]);
 
@@ -465,6 +532,52 @@ export function AppProvider({ children }) {
     setMushafOffline(Capacitor.isNativePlatform());
     notify('تم حذف نسخة المصحف المحفوظة');
   }, [notify]);
+
+  const downloadTafsir = useCallback(async () => {
+    if (tafsirDownloadProgress !== null) return false;
+    setTafsirDownloadProgress(10);
+    try {
+      await downloadTafsirOffline((pct) => setTafsirDownloadProgress(pct));
+      setTafsirOffline(true);
+      setTafsirDownloadProgress(null);
+      notify('تم تحميل التفسير الميسّر وبيانات المدن للعمل دون إنترنت');
+      return true;
+    } catch {
+      setTafsirDownloadProgress(null);
+      notify('تعذّر تحميل التفسير؛ تحقق من الاتصال وأعد المحاولة');
+      return false;
+    }
+  }, [tafsirDownloadProgress, notify]);
+
+  const deleteTafsirOffline = useCallback(async () => {
+    await removeTafsirOffline();
+    setTafsirOffline(Capacitor.isNativePlatform());
+    notify('تم حذف حزمة التفسير المحفوظة');
+  }, [notify]);
+
+  const downloadAyahAudio = useCallback(async (reciterId, surah, ayah) => {
+    const url = practiceAudioUrl(reciterId, surah, ayah);
+    if (!url) return false;
+    const chapter = chapters.find((item) => item.id === Number(surah));
+    const key = audioOfflineKey(reciterId, Number(surah), Number(ayah));
+    setAudioDownloading((old) => ({ ...old, [key]: 1 }));
+    try {
+      await downloadAudioOffline(
+        { key, url, title: `سورة ${chapter?.name || surah} · الآية ${toArabic(ayah)}`, subtitle: 'مقطع حفظ' },
+        (pct) => setAudioDownloading((old) => ({ ...old, [key]: pct })),
+      );
+      setOfflineAudio(readOfflineAudioIndex());
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setAudioDownloading((old) => {
+        const next = { ...old };
+        delete next[key];
+        return next;
+      });
+    }
+  }, []);
 
   const downloadSurahAudio = useCallback(async (reciter, surah) => {
     const moshaf = getMoshaf(reciter);
@@ -908,8 +1021,9 @@ export function AppProvider({ children }) {
     practice, startPractice, stopPractice,
     settings, updateSettings, permissions, requestPermissionsFlow,
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
-    offlineAudio, audioDownloading, downloadSurahAudio, removeOfflineAudioItem, clearOfflineAudio,
-    adhanPlaying, previewAdhan, stopAdhan, activeAlert, dismissAlert,
+    tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
+    offlineAudio, audioDownloading, downloadSurahAudio, downloadAyahAudio, removeOfflineAudioItem, clearOfflineAudio,
+    adhanPlaying, adhanOverlay, previewAdhan, stopAdhan, dismissAdhanOverlay, previewPeriodicDhikr, activeAlert, dismissAlert,
     canPromptPwaInstall: Boolean(installPromptEvent), appInstalled, promptPwaInstall,
     user, profile, authReady, syncStatus, lastSyncedAt,
     signInWithEmail, signUpWithEmail, signOutAccount, updateDisplayName, syncNow,

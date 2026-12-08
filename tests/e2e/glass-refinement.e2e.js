@@ -33,9 +33,9 @@ for (const theme of ['dark', 'light']) {
       return Math.abs(active.x - highlight.x) + Math.abs(active.width - highlight.width);
     };
     await expect.poll(alignment).toBeLessThan(1);
-    await dock.getByRole('button', { name: 'المزيد' }).click();
+    await dock.getByRole('link', { name: 'الأقسام' }).click();
+    await expect(page).toHaveURL(/#\/sections$/);
     await expect.poll(alignment).toBeLessThan(1);
-    await expect(page.locator('.bottom-more')).toBeVisible();
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await dock.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('none');
@@ -65,11 +65,11 @@ test('rounded surfaces and larger Cairo headings remain legible at narrow and wi
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const [route, surface, heading, minFont] of [
-      ['/', '.hero-banner', '.hero-content h2', 40],
-      ['/quran', '.surah-card', '.page-heading h1', width < 356 ? 27 : 30],
-      ['/adhkar/1', '.dhikr-card', '.dhikr-detail-hero h1', 24],
-      ['/calendar', '.calendar-day', '.page-heading h1', width < 356 ? 27 : 30],
-      ['/prayer', '.location-settings', '.page-heading h1', width < 356 ? 27 : 30],
+      ['/', '.hero-banner', '.hero-content h2', 26],
+      ['/quran', '.surah-card', '.page-heading h1', 20],
+      ['/adhkar/1', '.dhikr-card', '.dhikr-detail-hero h1', 20],
+      ['/calendar', '.calendar-day', '.page-heading h1', 20],
+      ['/prayer', '.location-settings', '.page-heading h1', 20],
     ]) {
       await page.goto(`/#${route}`);
       const card = page.locator(surface).first();

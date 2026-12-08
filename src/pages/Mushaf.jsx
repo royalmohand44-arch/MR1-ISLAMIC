@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, BookText, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Headphones, Pause, X } from 'lucide-react';
+import { BookOpen, BookText, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Download, Headphones, Pause, X } from 'lucide-react';
 import { useApp } from '../store';
 import { mushafPages } from '../data';
 import { juzForPage, mushafPageForVerse } from '../mushaf';
@@ -25,10 +25,10 @@ function readyMushafFonts() {
   ]).then(() => document.fonts.ready);
 }
 
-function VerseMark({ chapter, verse }) {
-  return <Link className="mushaf-verse-mark" to={`/quran/${chapter.id}?ayah=${verse}`}
-    title={`تفاصيل الآية ${toArabic(verse)} من سورة ${chapter.name}`}
-    aria-label={`افتح الآية ${toArabic(verse)} من سورة ${chapter.name}`}>
+function VerseMark({ chapter, verse, bookmarked = false }) {
+  return <Link className={`mushaf-verse-mark ${bookmarked ? 'is-bookmarked' : ''}`} to={`/quran/${chapter.id}?ayah=${verse}`}
+    title={`تفاصيل الآية ${toArabic(verse)} من سورة ${chapter.name}${bookmarked ? ' (محفوظة)' : ''}`}
+    aria-label={`افتح الآية ${toArabic(verse)} من سورة ${chapter.name}${bookmarked ? ' — آية محفوظة' : ''}`}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2 15.7 3.8 20.2 3.8 20.2 8.3 22.8 12 20.2 15.7 20.2 20.2 15.7 20.2 12 22.8 8.3 20.2 3.8 20.2 3.8 15.7 1.2 12 3.8 8.3 3.8 3.8 8.3 3.8Z"/><path d="M12 3.4 15 5.5 18.5 5.5 18.5 9 20.6 12 18.5 15 18.5 18.5 15 18.5 12 20.6 9 18.5 5.5 18.5 5.5 15 3.4 12 5.5 9 5.5 5.5 9 5.5Z"/></svg>
     <b aria-hidden="true" data-number={toArabic(verse)}/>
   </Link>;
@@ -55,7 +55,7 @@ function QuranWords({ text, marker }) {
   return pieces;
 }
 
-function PageLine({ entries, width, quran, chapters, selectedSurah, activeAyahKey, repeatedHeading = false }) {
+function PageLine({ entries, width, quran, chapters, selectedSurah, activeAyahKey, bookmarkedSet, repeatedHeading = false }) {
   const first = entries[0];
   if (first[0] === 'h') {
     const chapter = chapters[first[1] - 1];
@@ -70,7 +70,10 @@ function PageLine({ entries, width, quran, chapters, selectedSurah, activeAyahKe
     const verse = quran[String(surah)][ayah - 1];
     const chapter = chapters[surah - 1];
     const verseKey = `${surah}:${ayah}`;
-    return <React.Fragment key={`${surah}-${ayah}-${start}-${index}`}><span data-verse={verseKey} className={activeAyahKey === verseKey ? 'mushaf-verse-active' : undefined}><QuranWords text={verse.text.slice(start, end)} marker={marker === 1 ? <VerseMark chapter={chapter} verse={ayah}/> : null}/></span></React.Fragment>;
+    const isBookmarked = bookmarkedSet.has(verseKey);
+    const isActive = activeAyahKey === verseKey;
+    const classes = [isActive && 'mushaf-verse-active', isBookmarked && 'mushaf-verse-bookmarked'].filter(Boolean).join(' ') || undefined;
+    return <React.Fragment key={`${surah}-${ayah}-${start}-${index}`}><span data-verse={verseKey} data-bookmarked={isBookmarked ? 'true' : undefined} className={classes}><QuranWords text={verse.text.slice(start, end)} marker={marker === 1 ? <VerseMark chapter={chapter} verse={ayah} bookmarked={isBookmarked}/> : null}/></span></React.Fragment>;
   })}</span></div>;
 }
 
@@ -91,6 +94,7 @@ function AyahActionPopover({ selection, onClose }) {
   const {
     chapters, lastRead, setLastRead, isFavorite, toggleFavorite,
     playAyah, track, audioPlaying, toggleAudio, notify, settings,
+    online, tafsirOffline, tafsirDownloadProgress, downloadTafsir,
   } = useApp();
   const [tafsirOpen, setTafsirOpen] = useState(false);
   const [edition, setEdition] = useState(settings.defaultTafsir || 'ar.muyassar');
@@ -139,30 +143,30 @@ function AyahActionPopover({ selection, onClose }) {
       <strong>سورة {chapter?.name} · الآية {toArabic(selection.ayah)}</strong>
       <div className="mushaf-popover-links">
         <Link to={`/quran/${selection.surah}?ayah=${selection.ayah}`}>التفاصيل</Link>
-        <button type="button" onClick={onClose} aria-label="إغلاق خيارات الآية"><X size={16}/></button>
+        <button type="button" onClick={onClose} aria-label="إغلاق خيارات الآية"><X size={14}/></button>
       </div>
     </header>
     <div className="mushaf-popover-actions">
       <button type="button" className={tafsirOpen ? 'active' : ''} aria-expanded={tafsirOpen} onClick={() => setTafsirOpen((v) => !v)}>
-        <BookText size={17}/><span>عرض التفسير</span>
+        <BookText size={15}/><span>تفسير</span>
       </button>
       <button type="button" className={bookmarked ? 'active' : ''} onClick={() => {
         setLastRead({ surah: selection.surah, ayah: selection.ayah });
         notify('تمت إضافة علامة للرجوع');
       }}>
-        <BookmarkCheck size={17}/><span>{bookmarked ? 'علامة محفوظة' : 'إضافة علامة للرجوع'}</span>
+        <BookmarkCheck size={15}/><span>{bookmarked ? 'علامة ✓' : 'علامة رجوع'}</span>
       </button>
       <button type="button" className={playingThis ? 'active' : ''} onClick={() => {
         if (playingThis) toggleAudio();
         else playAyah(selection.surah, selection.ayah);
       }}>
-        {playingThis ? <Pause size={17}/> : <Headphones size={17}/>}<span>{playingThis ? 'إيقاف' : 'استماع'}</span>
+        {playingThis ? <Pause size={15}/> : <Headphones size={15}/>}<span>{playingThis ? 'إيقاف' : 'استماع'}</span>
       </button>
-      <button type="button" className={savedFavorite ? 'active' : ''} onClick={() => {
+      <button type="button" className={`mushaf-bookmark-btn ${savedFavorite ? 'is-bookmarked' : ''}`} onClick={() => {
         toggleFavorite({ key: favKey, type: 'ayah', surah: selection.surah, ayah: selection.ayah });
-        notify(savedFavorite ? 'تمت الإزالة من المفضلة' : 'تم الحفظ في المفضلة');
+        notify(savedFavorite ? 'تمت الإزالة من المفضلة' : 'تم تحديد وحفظ الآية');
       }}>
-        <Bookmark size={17} fill={savedFavorite ? 'currentColor' : 'none'}/><span>{savedFavorite ? 'محفوظة' : 'حفظ'}</span>
+        <Bookmark size={15} fill={savedFavorite ? 'currentColor' : 'none'}/><span>{savedFavorite ? 'محفوظة' : 'حفظ'}</span>
       </button>
     </div>
     {tafsirOpen && <div className="mushaf-popover-tafsir" aria-live="polite">
@@ -172,6 +176,11 @@ function AyahActionPopover({ selection, onClose }) {
             {TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
+        {!tafsirOffline && (
+          <button type="button" className="mushaf-tafsir-dl" disabled={!online || tafsirDownloadProgress !== null} onClick={downloadTafsir}>
+            <Download size={12}/> {tafsirDownloadProgress !== null ? `${toArabic(tafsirDownloadProgress)}٪` : 'حفظ التفسير أوفلاين'}
+          </button>
+        )}
       </div>
       {tafsirState.status === 'loading' && <p className="mushaf-tafsir-status">جارٍ تحميل التفسير...</p>}
       {tafsirState.status === 'error' && <p className="mushaf-tafsir-status">تعذّر تحميل التفسير المختار حاليًا.</p>}
@@ -184,14 +193,19 @@ export default function Mushaf() {
   const { page: pageParam } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { chapters, quran, quranError, ensureQuran, lastRead, setLastRead } = useApp();
+  const {
+    chapters, quran, quranError, ensureQuran, lastRead, setLastRead, favorites,
+    mushafOffline, downloadMushaf, mushafDownloadProgress, online,
+  } = useApp();
   const page = pageParam === undefined ? mushafPageForVerse(lastRead?.surah || 1, lastRead?.ayah || 1) : Number(pageParam);
   const valid = Number.isInteger(page) && page >= 1 && page <= mushafPages.length && (pageParam === undefined || /^\d+$/.test(pageParam));
   const [retrying, setRetrying] = useState(false);
   const [selectedAyah, setSelectedAyah] = useState(null);
+  const [highlightRects, setHighlightRects] = useState([]);
   const pointer = useRef(null);
   const suppressClick = useRef(false);
   const paperRef = useRef(null);
+  const bodyRef = useRef(null);
   const workspaceRef = useRef(null);
   const spacerRef = useRef(null);
   const requestedSurah = Number(searchParams.get('surah'));
@@ -206,10 +220,20 @@ export default function Mushaf() {
   const focusedSurah = selectedOnPage ? requestedSurah : canResume ? resumeChapter.id : null;
   const focusedAyah = selectedOnPage ? requestedAyah : canResume ? resumeAyah : null;
   const focusVerse = focusedAyah > 1;
-  const lines = valid ? layout.pages[page - 1].map((entries, index) => ({ entries, width: layout.widths[page - 1][index] })).filter(({ entries }) => entries.length) : [];
+  const lines = useMemo(() => (valid ? layout.pages[page - 1].map((entries, index) => ({ entries, width: layout.widths[page - 1][index] })).filter(({ entries }) => entries.length) : []), [page, valid]);
   const repeatedHeading = !!(focusedSurah && focusedAyah === 1
     && !lines.some(({ entries }) => entries[0][0] === 'h' && entries[0][1] === focusedSurah)
     && layout.pages[page - 2]?.some((entries) => entries[0]?.[0] === 'h' && entries[0][1] === focusedSurah));
+
+  const bookmarkedSet = useMemo(() => {
+    const next = new Set();
+    for (const item of favorites) {
+      if (item.type === 'ayah' && item.surah && item.ayah) next.add(`${item.surah}:${item.ayah}`);
+    }
+    return next;
+  }, [favorites]);
+
+  const activeAyahKey = selectedAyah ? `${selectedAyah.surah}:${selectedAyah.ayah}` : '';
 
   useEffect(() => { setSelectedAyah(null); }, [page]);
   useEffect(() => { ensureQuran().catch(() => {}); }, [ensureQuran]);
@@ -251,15 +275,41 @@ export default function Mushaf() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [turnPage, navigate, selectedAyah]);
 
+  const measureHighlights = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body || !quran || !valid) { setHighlightRects([]); return; }
+    const nodes = body.querySelectorAll('.mushaf-verse-active, .mushaf-verse-bookmarked');
+    if (!nodes.length) { setHighlightRects([]); return; }
+    const bodyRect = body.getBoundingClientRect();
+    const rects = [];
+    nodes.forEach((node) => {
+      const line = node.closest('.mushaf-line');
+      if (!line) return;
+      const lineRect = line.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      if (box.width < 1 || lineRect.height < 1) return;
+      const isBookmarked = node.classList.contains('mushaf-verse-bookmarked');
+      const isActive = node.classList.contains('mushaf-verse-active');
+      rects.push({
+        top: lineRect.top - bodyRect.top + 1,
+        left: Math.max(0, box.left - bodyRect.left - 3),
+        width: Math.min(bodyRect.width, box.width + 6),
+        height: Math.max(14, lineRect.height - 2),
+        kind: isBookmarked && isActive ? 'both' : isBookmarked ? 'saved' : 'active',
+      });
+    });
+    setHighlightRects(rects);
+  }, [quran, valid]);
+
   useLayoutEffect(() => {
     const paper = paperRef.current;
     if (!paper || !quran || !valid) return undefined;
     let active = true;
     const fit = () => {
       if (!active) return;
-      const lines = [...paper.querySelectorAll('.mushaf-text-line')];
+      const pageLines = [...paper.querySelectorAll('.mushaf-text-line')];
       paper.style.setProperty('--page-font-fit', '1');
-      lines.forEach((line) => {
+      pageLines.forEach((line) => {
         line.classList.remove('mushaf-wrap-line');
         line.querySelector('.mushaf-line-content')?.style.setProperty('--line-fit', '1');
       });
@@ -267,19 +317,20 @@ export default function Mushaf() {
         const content = line.querySelector('.mushaf-line-content');
         return line.clientWidth && content?.scrollWidth ? Math.min(1, line.clientWidth / content.scrollWidth) : 1;
       };
-      const tightest = Math.min(1, ...lines.map(scaleFor));
-      const baseFont = lines.length ? parseFloat(getComputedStyle(lines[0]).fontSize) : 0;
+      const tightest = Math.min(1, ...pageLines.map(scaleFor));
+      const baseFont = pageLines.length ? parseFloat(getComputedStyle(pageLines[0]).fontSize) : 0;
       if (tightest < 0.72 && baseFont) {
         const pageFit = Math.min(1, Math.max(0.85, 18 / baseFont, tightest / 0.74));
         paper.style.setProperty('--page-font-fit', String(pageFit));
       }
-      lines.forEach((line) => {
+      pageLines.forEach((line) => {
         const content = line.querySelector('.mushaf-line-content');
         if (!content) return;
         const scale = scaleFor(line);
         if (scale < 0.72) line.classList.add('mushaf-wrap-line');
         else content.style.setProperty('--line-fit', String(scale));
       });
+      measureHighlights();
     };
     fit();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
@@ -287,7 +338,11 @@ export default function Mushaf() {
     window.addEventListener('resize', fit);
     readyMushafFonts().then(fit, fit);
     return () => { active = false; observer?.disconnect(); window.removeEventListener('resize', fit); };
-  }, [page, quran, valid, repeatedHeading]);
+  }, [page, quran, valid, repeatedHeading, measureHighlights]);
+
+  useLayoutEffect(() => {
+    measureHighlights();
+  }, [activeAyahKey, bookmarkedSet, measureHighlights]);
 
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
@@ -319,6 +374,7 @@ export default function Mushaf() {
           workspace.scrollTop = distance();
         }
       }
+      measureHighlights();
     };
     const onUserInput = () => { userMoved = true; };
     const schedulePosition = () => {
@@ -344,7 +400,7 @@ export default function Mushaf() {
       window.removeEventListener('keydown', onUserInput);
       window.removeEventListener('resize', schedulePosition);
     };
-  }, [page, quran, valid, focusedSurah, focusedAyah, focusVerse, repeatedHeading]);
+  }, [page, quran, valid, focusedSurah, focusedAyah, focusVerse, repeatedHeading, measureHighlights]);
 
   const onPointerDown = (event) => {
     if (!event.isPrimary || event.pointerType === 'mouse'
@@ -406,7 +462,6 @@ export default function Mushaf() {
   if (!valid) return <div className="mushaf-invalid"><ExitMushaf/><EmptyState icon={BookOpen} title="هذه الصفحة غير موجودة" description="اختر صفحة بين ١ و٦٠٤."><Link className="button button-primary" to="/mushaf/1">العودة لبداية المصحف</Link><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div>;
   const first = mushafPages[page - 1];
   const chapter = focusedSurah ? chapters[focusedSurah - 1] : chapters[first.sura - 1];
-  const activeAyahKey = selectedAyah ? `${selectedAyah.surah}:${selectedAyah.ayah}` : '';
   return <div className="immersive-reader">
     <ExitMushaf/>
     <p className="sr-only" id="mushaf-instructions">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم مفاتيح الأسهم. اضغط أي آية لعرض التفسير أو الحفظ أو الاستماع، واسم السورة للعودة إلى الفهرس.</p>
@@ -418,7 +473,21 @@ export default function Mushaf() {
       {!quran && (quranError && !retrying ? <div className="mushaf-load-state"><EmptyState icon={BookOpen} title="تعذّر تحميل المصحف" description="حاول تحميل صفحات القرآن مرة أخرى."><button className="button button-primary" onClick={retry}>إعادة المحاولة</button><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div> : <div className="mushaf-loading" role="status">جارٍ تجهيز صفحة المصحف...</div>)}
       {quran && <article key={page} ref={paperRef} className={`mushaf-paper ${page <= 2 ? 'mushaf-opening' : ''} ${repeatedHeading ? 'mushaf-repeated-heading' : ''}`} style={{ '--line-count': lines.length + (repeatedHeading ? 1 : 0) }} data-page={page} aria-label={`صفحة المصحف ${toArabic(page)}`} aria-describedby="mushaf-instructions" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={(event) => onPointerEnd(event)} onPointerCancel={(event) => onPointerEnd(event, true)} onClickCapture={onClickCapture} onClick={onPaperClick}>
         <header className="mushaf-paper-header"><span>الجزء {juzNames[juzForPage(page) - 1]}</span><Link to="/quran" className="mushaf-surah-label" aria-label="العودة إلى فهرس السور" title="العودة إلى فهرس السور">{chapter.name}</Link></header>
-        <div className="mushaf-page-body">{repeatedHeading && <PageLine entries={[[ 'h', focusedSurah ]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} repeatedHeading/>}{lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} key={index}/>)}</div>
+        <div className="mushaf-page-stage">
+          <div className="mushaf-ayah-rects" aria-hidden="true">
+            {highlightRects.map((rect, idx) => (
+              <span
+                key={idx}
+                className={`mushaf-ayah-rect mushaf-ayah-rect-${rect.kind}`}
+                style={{ top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` }}
+              />
+            ))}
+          </div>
+          <div className="mushaf-page-body" ref={bodyRef}>
+            {repeatedHeading && <PageLine entries={[['h', focusedSurah]]} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} bookmarkedSet={bookmarkedSet} repeatedHeading/>}
+            {lines.map(({ entries, width }, index) => <PageLine entries={entries} width={width} quran={quran} chapters={chapters} selectedSurah={focusedSurah} activeAyahKey={activeAyahKey} bookmarkedSet={bookmarkedSet} key={index}/>)}
+          </div>
+        </div>
         <div className="mushaf-focus-spacer" ref={spacerRef} aria-hidden="true"/>
         <footer className="mushaf-paper-footer"><PageOrnament page={page}/><ThemeToggle inReader/></footer>
       </article>}

@@ -1,5 +1,6 @@
-const CORE_CACHE = 'mr1-core-v2';
+const CORE_CACHE = 'mr1-core-v3';
 const MUSHAF_CACHE = 'mr1-mushaf-offline-v1';
+const TAFSIR_CACHE = 'mr1-tafsir-offline-v1';
 
 let manifestCache = null;
 
@@ -55,7 +56,6 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const manifest = await getManifest();
 
-    // Mushaf assets remain online-only unless explicitly downloaded for offline
     if (isMushafPath(url.pathname, manifest)) {
       const mushafCache = await caches.open(MUSHAF_CACHE);
       const downloaded = await mushafCache.match(url.pathname);
@@ -63,8 +63,12 @@ self.addEventListener('fetch', (event) => {
       return fetch(request);
     }
 
-    // Core app assets: network-first (lets server/tests respond cleanly when online),
-    // falling back to CORE_CACHE immediately when offline.
+    if (url.pathname === '/data/tafsir-muyassar.json' || url.pathname === '/data/cities.json') {
+      const tafsirCache = await caches.open(TAFSIR_CACHE);
+      const downloaded = await tafsirCache.match(url.pathname);
+      if (downloaded) return downloaded;
+    }
+
     const coreCache = await caches.open(CORE_CACHE);
     try {
       const response = await fetch(request);

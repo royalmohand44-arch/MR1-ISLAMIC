@@ -1,5 +1,12 @@
 {
   "appId": "com.mr1islamic.app",
   "appName": "MR1 Islamic",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_mr1",
+      "iconColor": "#2F4B3E",
+      "sound": "adhan_makkah.mp3"
+    }
+  }
 }

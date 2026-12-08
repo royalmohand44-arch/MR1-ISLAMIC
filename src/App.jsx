@@ -1,10 +1,13 @@
 import React, { Component, lazy } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router-dom';
-import { BookOpen, Settings as SettingsIcon, WifiOff, X } from 'lucide-react';
+import { BookOpen, Download, Settings as SettingsIcon, WifiOff, X } from 'lucide-react';
 import { AppProvider, useApp } from './store';
+import { toArabic } from './lib';
 import { EmptyState, Layout } from './components/UI';
+import AdhanOverlay from './components/AdhanOverlay';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Sections = lazy(() => import('./pages/Sections'));
 const QuranHome = lazy(() => import('./pages/Quran').then((module) => ({ default: module.QuranHome })));
 const QuranReader = lazy(() => import('./pages/Quran').then((module) => ({ default: module.QuranReader })));
 const Mushaf = lazy(() => import('./pages/Mushaf'));
@@ -23,6 +26,7 @@ const Account = lazy(() => import('./pages/Account'));
 const Install = lazy(() => import('./pages/Install'));
 
 function MushafOfflineGate() {
+  const { online, downloadMushaf, mushafDownloadProgress } = useApp();
   return <div className="mushaf-invalid">
     <Link to="/" className="mushaf-exit" aria-label="خروج من المصحف إلى الرئيسية" title="خروج من المصحف">
       <X size={16} aria-hidden="true"/><span>خروج</span>
@@ -30,10 +34,18 @@ function MushafOfflineGate() {
     <EmptyState
       icon={WifiOff}
       title="المصحف الشريف يتطلب اتصالًا أو تحميلًا مسبقًا"
-      description="اتصل بالإنترنت لتصفّح المصحف الشريف، أو حمّل حزمة المصحف مرة واحدة من الإعدادات للعمل دون إنترنت."
+      description="اتصل بالإنترنت لتصفّح المصحف الشريف، أو حمّل حزمة المصحف مرة واحدة للعمل دون إنترنت."
     >
-      <Link className="button button-primary" to="/quran"><BookOpen size={17}/> قراءة السور أوفلاين</Link>
-      <Link className="button button-secondary" to="/settings"><SettingsIcon size={17}/> الإعدادات والتنزيلات</Link>
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={!online || mushafDownloadProgress !== null}
+        onClick={downloadMushaf}
+      >
+        <Download size={16}/> {mushafDownloadProgress !== null ? `جارٍ التحميل ${toArabic(mushafDownloadProgress)}٪` : 'تحميل المصحف أوفلاين'}
+      </button>
+      <Link className="button button-secondary" to="/quran"><BookOpen size={16}/> قراءة السور أوفلاين</Link>
+      <Link className="button button-secondary" to="/settings"><SettingsIcon size={16}/> الإعدادات</Link>
     </EmptyState>
   </div>;
 }
@@ -61,19 +73,33 @@ function MushafRoute() {
 }
 
 export default function App() {
-  return <HashRouter><AppProvider><Routes><Route element={<Layout/>}>
-    <Route index element={<Dashboard/>}/>
-    <Route path="quran" element={<QuranHome/>}/><Route path="quran/:id" element={<QuranReader/>}/>
-    <Route path="mushaf" element={<MushafRoute/>}/><Route path="mushaf/:page" element={<MushafRoute/>}/>
-    <Route path="adhkar" element={<AdhkarHome/>}/><Route path="adhkar/:id" element={<AdhkarCategory/>}/>
-    <Route path="listen" element={<Listening/>}/><Route path="prayer" element={<PrayerPage/>}/>
-    <Route path="qibla" element={<QiblaPage/>}/><Route path="tasbih" element={<Tasbih/>}/>
-    <Route path="favorites" element={<Favorites/>}/>
-    <Route path="memorize" element={<Memorize/>}/><Route path="calendar" element={<CalendarPage/>}/>
-    <Route path="library" element={<Library/>}/>
-    <Route path="settings" element={<Settings/>}/>
-    <Route path="account" element={<Account/>}/>
-    <Route path="install" element={<Install/>}/>
-    <Route path="*" element={<Dashboard/>}/>
-  </Route></Routes></AppProvider></HashRouter>;
+  return <HashRouter>
+    <AppProvider>
+      <AdhanOverlay />
+      <Routes>
+        <Route element={<Layout/>}>
+          <Route index element={<Dashboard/>}/>
+          <Route path="sections" element={<Sections/>}/>
+          <Route path="quran" element={<QuranHome/>}/>
+          <Route path="quran/:id" element={<QuranReader/>}/>
+          <Route path="mushaf" element={<MushafRoute/>}/>
+          <Route path="mushaf/:page" element={<MushafRoute/>}/>
+          <Route path="adhkar" element={<AdhkarHome/>}/>
+          <Route path="adhkar/:id" element={<AdhkarCategory/>}/>
+          <Route path="listen" element={<Listening/>}/>
+          <Route path="prayer" element={<PrayerPage/>}/>
+          <Route path="qibla" element={<QiblaPage/>}/>
+          <Route path="tasbih" element={<Tasbih/>}/>
+          <Route path="favorites" element={<Favorites/>}/>
+          <Route path="memorize" element={<Memorize/>}/>
+          <Route path="calendar" element={<CalendarPage/>}/>
+          <Route path="library" element={<Library/>}/>
+          <Route path="settings" element={<Settings/>}/>
+          <Route path="account" element={<Account/>}/>
+          <Route path="install" element={<Install/>}/>
+          <Route path="*" element={<Dashboard/>}/>
+        </Route>
+      </Routes>
+    </AppProvider>
+  </HashRouter>;
 }

@@ -97,9 +97,10 @@ test('lightweight signup, validation, profile update, guest option, and sign-out
   await mockSupabaseAuth(page);
 
   await page.goto('/#/');
-  const accountLink = page.locator('.header-account');
+  const accountLink = page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' });
   await expect(accountLink).toBeVisible();
   await accountLink.click();
+  await page.locator('.sections-grid').getByRole('link', { name: 'الحساب' }).click();
   await expect(page).toHaveURL(/#\/account$/);
 
   // Switch to signup tab and validate Arabic form feedback
@@ -125,7 +126,6 @@ test('lightweight signup, validation, profile update, guest option, and sign-out
 
   await expect(page.getByRole('heading', { name: 'مهند' })).toBeVisible();
   await expect(page.locator('.account-sync-strip')).toContainText('متزامن مع قاعدة البيانات');
-  await expect(page.locator('.header-account')).toHaveClass(/signed-in/);
 
   // Update display name and verify personalized greeting on Home
   await page.getByLabel('الاسم المعروض').fill('مهند محمد');
@@ -136,7 +136,7 @@ test('lightweight signup, validation, profile update, guest option, and sign-out
   await expect(page.locator('.welcome-eyebrow')).toContainText('مهند محمد');
 
   // Sign out cleanly and keep guest mode usable
-  await page.locator('.header-account').click();
+  await page.goto('/#/account');
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await expect(page.getByRole('tab', { name: 'تسجيل الدخول' })).toBeVisible();
   await page.getByRole('button', { name: 'المتابعة كضيف' }).click();

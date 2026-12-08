@@ -155,7 +155,7 @@ test('prayer API, city/method and opt-in geolocation update qibla', async ({ pag
   const { prayerRequests } = await mockApis(page);
   await page.goto('/#/prayer');
   await expect(page.getByText('مواقيت محدّثة')).toBeVisible();
-  await expect(page.locator('.topbar-date')).toContainText('٢٥');
+  await expect(page.locator('.schedule-heading')).toContainText('٢٥');
   await page.locator('.location-settings select').first().selectOption('makkah');
   await page.locator('.location-settings select').nth(1).selectOption('4');
   await expect.poll(() => prayerRequests.some((url) => url.includes('latitude=21.3891') && url.includes('method=4'))).toBe(true);

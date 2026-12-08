@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Download, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS, readEditionPreference } from '../editions';
 import { getLocalTafsirAyah } from '../tafsirLocal';
 import { useApp } from '../store';
@@ -19,7 +19,11 @@ const quranTabs = [
 ];
 
 export function QuranHome() {
-  const { chapters, juzs, lastRead, quran, ensureQuran, quranError } = useApp();
+  const {
+    chapters, juzs, lastRead, quran, ensureQuran, quranError,
+    online, mushafOffline, mushafDownloadProgress, downloadMushaf,
+    tafsirOffline, tafsirDownloadProgress, downloadTafsir,
+  } = useApp();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('surahs');
   const normalized = normalizeArabic(query);
@@ -59,7 +63,24 @@ export function QuranHome() {
   return <div className="inner-page quran-page">
     <PageHeading eyebrow="كَلَامُ اللَّهِ" title="القرآن الكريم" description="اقرأ، تدبّر، واجعل لك من كتاب الله نصيبًا كل يوم." icon={BookOpen}/>
     <div className="quran-intro-card">
-      <div className="quran-intro-text"><span><Sparkles size={14}/> رَتِّلْ وَارْتَقِ</span><h2>خيرُ جليسٍ في كل حين</h2><p>القرآن الكريم كاملًا بالرسم العثماني بين يديك، مع التفسير الميسّر المحلي دون حاجة للإنترنت.</p><div className="quran-intro-actions"><Link className="button button-gold" to="/mushaf"><BookOpen size={17}/> افتح المصحف <ArrowLeft size={15}/></Link><Link className="quran-continue-link" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>{lastRead ? 'تابع من الآية' : 'عرض الآيات'}</Link></div></div>
+      <div className="quran-intro-text"><span><Sparkles size={14}/> رَتِّلْ وَارْتَقِ</span><h2>خيرُ جليسٍ في كل حين</h2><p>القرآن الكريم كاملًا بالرسم العثماني، مع التفسير الميسّر للعمل دون إنترنت.</p><div className="quran-intro-actions"><Link className="button button-gold" to="/mushaf"><BookOpen size={16}/> افتح المصحف <ArrowLeft size={14}/></Link><Link className="quran-continue-link" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>{lastRead ? 'تابع من الآية' : 'عرض الآيات'}</Link></div>
+        <div className="quran-offline-pills">
+          {mushafOffline ? (
+            <span className="offline-pill is-saved"><Check size={14}/> المصحف أوفلاين</span>
+          ) : (
+            <button type="button" className="offline-pill" disabled={!online || mushafDownloadProgress !== null} onClick={downloadMushaf}>
+              <Download size={14}/> {mushafDownloadProgress !== null ? `المصحف ${toArabic(mushafDownloadProgress)}٪` : 'تحميل المصحف أوفلاين'}
+            </button>
+          )}
+          {tafsirOffline ? (
+            <span className="offline-pill is-saved"><Check size={14}/> التفسير أوفلاين</span>
+          ) : (
+            <button type="button" className="offline-pill" disabled={!online || tafsirDownloadProgress !== null} onClick={downloadTafsir}>
+              <Download size={14}/> {tafsirDownloadProgress !== null ? `التفسير ${toArabic(tafsirDownloadProgress)}٪` : 'تحميل التفسير أوفلاين'}
+            </button>
+          )}
+        </div>
+      </div>
       <div className="quran-intro-stats"><div><strong>١١٤</strong><span>سورة كريمة</span></div><i/><div><strong>٦٢٣٦</strong><span>آية مباركة</span></div></div>
     </div>
     <Link className="quran-practice-promo surface" to="/memorize"><span><Repeat2 size={21}/></span><div><strong>مساحة الحفظ والمراجعة</strong><small>حدّد الآيات، واختر قارئك، وكرّرها كما تحب</small></div><ChevronLeft size={18}/></Link>
@@ -94,6 +115,7 @@ export function QuranReader() {
   const {
     chapters, getSurah, lastRead, setLastRead, copyText, notify, reciters,
     selectedReciterId, playSurah, playAyah, track, audioPlaying, toggleAudio, settings, updateSettings,
+    online, tafsirOffline, tafsirDownloadProgress, downloadTafsir,
   } = useApp();
   const number = Number(id);
   const chapter = chapters.find((item) => item.id === number);
@@ -217,7 +239,14 @@ export function QuranReader() {
     <div className="reader-toolbar surface"><div><button onClick={() => changeFontSize(-2)} aria-label="تصغير الخط"><Minus size={17}/></button><span>حجم الخط</span><button onClick={() => changeFontSize(2)} aria-label="تكبير الخط"><Plus size={17}/></button></div><div><FavoriteButton favorite={{ key: `surah-${chapter.id}`, type: 'surah', surah: chapter.id }}/><button className="reader-listen" onClick={() => { if (reciter) playSurah(reciter, number); navigate('/listen'); }}><Headphones size={17}/> استمع للسورة</button></div></div>
     <div className="reader-learning-options surface"><Link to={`/mushaf/${mushafPageForVerse(number, requestedAyah)}?surah=${number}&ayah=${requestedAyah}`}><BookOpen size={17}/> قراءة في المصحف</Link><label>ترجمة المعاني<select aria-label="ترجمة المعاني" value={translationEdition} onChange={(event) => { const val = event.target.value; setTranslationEdition(val); updateSettings({ defaultTranslation: val }); }}><option value="">بدون ترجمة</option>{TRANSLATION_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><Link to={`/memorize?surah=${number}&from=${requestedAyah}&to=${requestedAyah}`}><Repeat2 size={17}/> الحفظ والتكرار</Link></div>
     {translation && <div className="translation-status" role="status">{translationCache[translationKey]?.status === 'success' ? <>ترجمة المعاني: {translation.label}</> : translationCache[translationKey]?.status === 'error' ? <>تعذّر تحميل الترجمة. <button onClick={() => setTranslationRetry((value) => value + 1)}>إعادة المحاولة</button></> : 'جارٍ تحميل ترجمة المعاني...'}</div>}
-    <div className="reader-hint"><Sparkles size={15}/> التفسير الميسّر متاح محليًا بدون إنترنت، أو اختر تفاسير أخرى أونلاين.</div>
+    <div className="reader-hint">
+      <Sparkles size={15}/> التفسير الميسّر متاح محليًا، وتستطيع تحميله أوفلاين بضغطة واحدة.
+      {!tafsirOffline && (
+        <button type="button" className="offline-pill" disabled={!online || tafsirDownloadProgress !== null} onClick={downloadTafsir}>
+          <Download size={13}/> {tafsirDownloadProgress !== null ? `${toArabic(tafsirDownloadProgress)}٪` : 'تحميل التفسير أوفلاين'}
+        </button>
+      )}
+    </div>
     {error ? <EmptyState icon={BookOpen} title="تعذّر تحميل السورة" description="تحقق من اتصالك وأعد المحاولة."/> : !verses ? <div className="loading-panel">جارٍ تحميل آيات السورة...</div> : <div className="verse-list">{verses.map((verse) => {
       const marked = lastRead?.surah === number && lastRead?.ayah === verse.verse;
       const isPlayingAyah = audioPlaying && track?.kind === 'ayah-single' && track?.surah === number && track?.ayah === verse.verse;

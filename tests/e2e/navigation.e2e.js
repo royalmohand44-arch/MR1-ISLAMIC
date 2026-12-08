@@ -3,37 +3,28 @@ import { mockApis } from './mocks.js';
 
 test.beforeEach(async ({ page }) => { await mockApis(page); });
 
-test('the glass dock and its more menu work by keyboard and pointer', async ({ page }) => {
+test('the glass dock, minimal topbar, and Sections hub work cleanly', async ({ page }) => {
   await page.goto('/#/');
   await expect(page.locator('.hero-banner')).toBeVisible();
-  await expect(page.locator('.sidebar, .mobile-menu, .sidebar-backdrop')).toHaveCount(0);
+  await expect(page.locator('.sidebar, .mobile-menu, .sidebar-backdrop, .bottom-more')).toHaveCount(0);
+  await expect(page.locator('.topbar.topbar-minimal')).toBeVisible();
+
   const dock = page.getByRole('navigation', { name: 'التنقل السفلي' });
-  const more = dock.getByRole('button', { name: 'المزيد' });
-  await expect(dock.getByRole('link')).toHaveCount(5);
+  const sectionsLink = dock.getByRole('link', { name: 'الأقسام' });
+  await expect(dock.getByRole('link')).toHaveCount(6);
   await expect(dock.getByRole('link', { name: 'الرئيسية' })).toHaveAttribute('aria-current', 'page');
   await expect(dock.locator('.bottom-link.active')).toHaveCount(1);
   expect(await dock.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur(');
 
-  await more.focus();
-  await page.keyboard.press('Enter');
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.bottom-more').getByRole('link', { name: 'اتجاه القبلة' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-
-  await more.click();
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.locator('.bottom-more').getByRole('link', { name: 'المسبحة الإلكترونية' }).click();
+  await sectionsLink.click();
+  await expect(page).toHaveURL(/#\/sections$/);
+  await expect(sectionsLink).toHaveClass(/active/);
+  await expect(page.locator('.sections-grid .section-tile')).toHaveCount(14);
+  await page.locator('.sections-grid').getByRole('link', { name: 'المسبحة' }).click();
   await expect(page).toHaveURL(/#\/tasbih$/);
   await expect(page.getByRole('button', { name: 'اضغط للتسبيح' })).toBeVisible();
-  await expect(page.locator('.bottom-more')).toHaveCount(0);
-  await expect(more).toHaveClass(/active/);
+  await expect(sectionsLink).toHaveClass(/active/);
 
-  await more.click();
-  await page.locator('.page-heading').click({ position: { x: 10, y: 10 } });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
   await dock.getByRole('link', { name: 'المصحف' }).click();
   await expect(page.locator('.mushaf-paper')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toHaveCount(0);
@@ -41,9 +32,9 @@ test('the glass dock and its more menu work by keyboard and pointer', async ({ p
   await expect(page.getByRole('navigation', { name: 'التنقل السفلي' })).toBeVisible();
 });
 
-test('global search supports keyboard suggestions, submit, no results and Escape', async ({ page }) => {
-  await page.goto('/#/');
-  await expect(page.locator('.hero-banner')).toBeVisible();
+test('global search inside Sections supports keyboard suggestions, submit, no results and Escape', async ({ page }) => {
+  await page.goto('/#/sections');
+  await expect(page.locator('.sections-grid')).toBeVisible();
   await page.keyboard.press('/');
   const search = page.getByLabel('ابحث عن سورة أو ذكر');
   await expect(search).toBeFocused();
@@ -56,9 +47,8 @@ test('global search supports keyboard suggestions, submit, no results and Escape
   await expect(page).toHaveURL(/#\/mushaf\/2\?surah=2$/);
   await expect(page.locator('#mushaf-surah-2')).toHaveClass(/mushaf-heading-selected/);
   await expect(page.locator('.mushaf-surah-label')).toHaveText('البقرة');
-  await page.getByRole('link', { name: 'العودة إلى فهرس السور' }).click();
-  await expect(search).toBeVisible();
 
+  await page.goto('/#/sections');
   await search.fill('كلمة غير موجودة');
   await expect(page.getByText('لا توجد نتائج مطابقة')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -69,10 +59,10 @@ test('global search supports keyboard suggestions, submit, no results and Escape
   await expect(page).toHaveURL(/#\/mushaf\/1\?surah=1$/);
 });
 
-test('search suggestions and the more menu remain inside narrow phone screens', async ({ page }) => {
+test('search suggestions and Sections hub remain inside narrow phone screens', async ({ page }) => {
   for (const width of [320, 355, 356, 375, 390, 520, 521, 768]) {
     await page.setViewportSize({ width, height: 568 });
-    await page.goto('/#/');
+    await page.goto('/#/sections');
     await page.getByLabel('ابحث عن سورة أو ذكر').fill('الفاتحة');
     const results = page.locator('.search-results');
     await expect(results).toBeVisible();
@@ -80,11 +70,9 @@ test('search suggestions and the more menu remain inside narrow phone screens', 
     expect(box.x, `search at ${width}px`).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, `search at ${width}px`).toBeLessThanOrEqual(width);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'المزيد' }).click();
-    const menu = await page.locator('.bottom-more').boundingBox();
-    expect(menu.x, `menu at ${width}px`).toBeGreaterThanOrEqual(0);
-    expect(menu.x + menu.width, `menu at ${width}px`).toBeLessThanOrEqual(width);
-    expect(menu.y, `menu top at ${width}px`).toBeGreaterThanOrEqual(0);
+    const tiles = await page.locator('.sections-grid').boundingBox();
+    expect(tiles.x, `sections at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(tiles.x + tiles.width, `sections at ${width}px`).toBeLessThanOrEqual(width + 1);
   }
 });
 

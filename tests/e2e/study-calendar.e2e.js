@@ -50,8 +50,8 @@ test('pause, changed settings and playing a full surah do not leave a stale prac
   await page.getByRole('button', { name: 'تشغيل التلاوة' }).click();
   await expect(page.locator('audio')).toHaveAttribute('src', /001\.mp3$/);
   await expect(page.getByText('تعمل الآن جلسة تكرار آية بآية.', { exact: false })).toHaveCount(0);
-  await page.getByRole('button', { name: 'المزيد' }).click();
-  await page.locator('.bottom-more').getByRole('link', { name: 'مساحة الحفظ' }).click();
+  await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' }).click();
+  await page.locator('.sections-grid').getByRole('link', { name: 'مساحة الحفظ' }).click();
   await expect(page.getByText('جاهز لبدء جلستك')).toBeVisible();
   await expect(page.locator('.mini-player')).toBeVisible();
 });

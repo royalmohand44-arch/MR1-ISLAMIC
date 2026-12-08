@@ -50,9 +50,9 @@ export default function Dashboard() {
     <section className="hero-banner" aria-labelledby="hero-title">
       <div className="hero-content">
         <div className="hero-label"><span className="hero-label-dot"/> مَسَاحَةٌ لِكُلِّ يَوْم <span className="hero-label-rule"/> MR1 ISLAMIC</div>
-        <h2 id="hero-title">قلبٌ أقرب،<br/><em>ويومٌ أنوَر.</em></h2>
-        <p>قرآنك، أذكارك، وصلاتك... كل ما يُضيء يومك، في مكان واحد.</p>
-        <div className="hero-actions"><Link to="/mushaf" className="button button-primary"><BookOpen size={19}/> ابدأ القراءة <ArrowLeft size={17}/></Link><Link to="/adhkar" className="button button-secondary">تصفّح الأذكار <ChevronLeft size={17}/></Link></div>
+        <h2 id="hero-title">قلبٌ أقرب، <em>ويومٌ أنوَر.</em></h2>
+        <p>قرآنك، أذكارك، وصلاتك في مكان واحد.</p>
+        <div className="hero-actions"><Link to="/mushaf" className="button button-primary"><BookOpen size={15}/> ابدأ القراءة <ArrowLeft size={14}/></Link><Link to="/adhkar" className="button button-secondary">الأذكار <ChevronLeft size={14}/></Link></div>
         <div className="hero-verse"><span>﴿ {calmHearts} ﴾</span><small>الرعد · ٢٨</small></div>
       </div>
       <div className="hero-visual" aria-hidden="true">
@@ -68,7 +68,7 @@ export default function Dashboard() {
       <div className="quick-top"><div><span>دَلِيلُ مَسَاحَاتِكَ <b> / 01</b></span><h2 id="spaces-heading">كل ما يُنير يومك <i>✳</i></h2></div><span className="quick-top-note">اختر وجهتك، وابدأ من هنا <span>↙</span></span></div>
       <div className="quick-grid">
         {quickLinks.map(({ title, description, to, art, icon: Icon }, index) => <Link key={title} to={to} className={`quick-card quick-card-${art}`}>
-          <span className="quick-card-top" aria-hidden="true"><span className="quick-icon"><Icon size={22} strokeWidth={1.7}/></span><span className="quick-arrow"><ArrowUpLeft size={16}/></span></span>
+          <span className="quick-card-top" aria-hidden="true"><span className="quick-icon"><Icon size={17} strokeWidth={1.75}/></span><span className="quick-arrow"><ArrowUpLeft size={13}/></span></span>
           <span className="quick-copy"><span className="quick-card-index" aria-hidden="true">{String(index + 1).padStart(2, '0')} / MR1</span><strong>{title}</strong><small>{description}</small></span>
         </Link>)}
       </div>

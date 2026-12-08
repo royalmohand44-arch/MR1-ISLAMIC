@@ -7,6 +7,15 @@
 .feature-section-heading p { margin: 0; color: #5b5349; font-size: 12px; }
 .inline-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
 
+/* Offline pills and Memorize range download row */
+.quran-offline-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.practice-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
+.practice-actions-row .practice-start { width: auto; flex: 1 1 180px; margin-top: 0; }
+.surah-card, .juz-card, .ayah-card, .dhikr-card, .reciter-card, .library-book, .section-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
 /* Reading, translations, and the memorization entry point. */
 .quran-practice-promo, .library-quran-link { display: flex; align-items: center; gap: 13px; padding: 14px 16px; margin-top: 14px; color: #2e4b3e; }
 .quran-practice-promo > div, .library-quran-link > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
