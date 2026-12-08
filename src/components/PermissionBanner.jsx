@@ -1,51 +1,74 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, MapPin, Volume2, VolumeX, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bell, CheckCircle2, MapPin, Volume2, VolumeX, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../store';
 
 export function PermissionLaunchBanner() {
   const { settings, permissions, requestPermissionsFlow, updateSettings } = useApp();
-  if (Capacitor.isNativePlatform() || settings.onboardingDone) return null;
-  if (permissions.notifications === 'granted' && permissions.location === 'granted') return null;
+  const [busy, setBusy] = useState(false);
 
-  return <section className="permission-banner surface" aria-label="تفعيل الأذونات">
-    <div className="permission-banner-copy">
-      <span className="permission-banner-icon" aria-hidden="true"><Bell size={18}/></span>
-      <div>
-        <strong>فعّل الإشعارات وتحديد الموقع</strong>
-        <p>لتلقي تنبيهات الأذان والأذكار اليومية وضبط مواقيت الصلاة واتجاه القبلة حسب موقعك.</p>
+  if (Capacitor.isNativePlatform()) return null;
+  if (settings.onboardingDone) return null;
+  if (permissions.notifications === 'granted') return null;
+
+  const activate = async () => {
+    setBusy(true);
+    await requestPermissionsFlow({ askLocation: true });
+    setBusy(false);
+  };
+
+  const dismiss = () => {
+    updateSettings({ onboardingDone: true });
+  };
+
+  return (
+    <div className="permission-banner surface" role="region" aria-label="تفعيل التنبيهات والموقع">
+      <div className="permission-banner-copy">
+        <span className="permission-banner-icon" aria-hidden="true"><Bell size={18} /></span>
+        <div>
+          <strong>تفعيل تنبيهات الصلاة والأذكار الدورية</strong>
+          <p>اسمح بالإشعارات والموقع لتنبيهك بمواعيد الصلاة والأذكار بالصوت تلقائيًا.</p>
+        </div>
+      </div>
+      <div className="permission-banner-actions">
+        <button type="button" className="button button-primary" onClick={activate} disabled={busy}>
+          <CheckCircle2 size={15} /> {busy ? 'جارٍ التفعيل...' : 'تفعيل التنبيهات'}
+        </button>
+        <button type="button" className="button button-secondary" onClick={dismiss}>لاحقًا</button>
       </div>
     </div>
-    <div className="permission-banner-actions">
-      <button type="button" className="button button-primary" onClick={() => requestPermissionsFlow({ askLocation: true })}>
-        <Bell size={16} aria-hidden="true"/> السماح الآن
-      </button>
-      <Link to="/settings" className="button button-secondary" onClick={() => updateSettings({ onboardingDone: true })}>
-        <MapPin size={16} aria-hidden="true"/> ضبط من الإعدادات
-      </Link>
-      <button type="button" className="permission-dismiss" aria-label="إغلاق تذكير الأذونات" onClick={() => updateSettings({ onboardingDone: true })}>
-        <X size={17}/>
-      </button>
-    </div>
-  </section>;
+  );
 }
 
 export function ActiveAlertBanner() {
-  const { activeAlert, adhanPlaying, stopAdhan, dismissAlert } = useApp();
+  const { activeAlert, dismissAlert, adhanPlaying, previewPeriodicDhikr } = useApp();
   if (!activeAlert) return null;
-  return <div className="active-alert-banner surface" role="alert">
-    <div className="active-alert-copy">
-      <span className="active-alert-icon" aria-hidden="true"><Volume2 size={18}/></span>
-      <div>
-        <strong>{activeAlert.title}</strong>
-        <p>{activeAlert.body}</p>
+  return (
+    <div className="active-alert-banner surface" role="status" aria-live="polite">
+      <div className="active-alert-copy">
+        <span className="active-alert-icon" aria-hidden="true">
+          {adhanPlaying ? <Volume2 size={18} /> : <Bell size={18} />}
+        </span>
+        <div>
+          <strong>{activeAlert.title}</strong>
+          <p>{activeAlert.body}</p>
+        </div>
+      </div>
+      <div className="active-alert-actions">
+        {activeAlert.kind === 'periodic-dhikr' && (
+          <button type="button" className="button button-secondary" onClick={() => previewPeriodicDhikr(activeAlert.phraseId)}>
+            <Volume2 size={15} /> استماع
+          </button>
+        )}
+        {adhanPlaying && (
+          <button type="button" className="button button-secondary" onClick={dismissAlert}>
+            <VolumeX size={15} /> إيقاف الأذان
+          </button>
+        )}
+        <button type="button" className="permission-dismiss" onClick={dismissAlert} aria-label="إغلاق التنبيه">
+          <X size={16} />
+        </button>
       </div>
     </div>
-    <div className="active-alert-actions">
-      {adhanPlaying && <button type="button" className="button button-secondary" onClick={stopAdhan}><VolumeX size={16}/> إيقاف الأذان</button>}
-      {activeAlert.route && <Link to={activeAlert.route} className="button button-primary" onClick={dismissAlert}>فتح</Link>}
-      <button type="button" className="permission-dismiss" aria-label="إغلاق التنبيه" onClick={dismissAlert}><X size={17}/></button>
-    </div>
-  </div>;
+  );
 }

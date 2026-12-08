@@ -8,16 +8,18 @@ function normalizeTheme(value) {
 }
 
 function applyTheme(theme) {
+  const isDark = theme !== 'light';
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f1eee5' : '#151517');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#151517' : '#faf6eb');
+  try {
+    window.Mr1SystemBars?.setTheme?.(isDark);
+  } catch { /* running outside native Android wrapper */ }
 }
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => normalizeTheme(document.documentElement.dataset.theme));
 
-  // The matching pre-render script in index.html sets this before the first
-  // paint; keep the browser chrome and the document in sync on later changes.
   useLayoutEffect(() => { applyTheme(theme); }, [theme]);
   useEffect(() => {
     try { localStorage.setItem(THEME_KEY, theme); } catch { /* The choice still works for this session. */ }

@@ -139,7 +139,9 @@ test('editorial artwork and the supplied brand load while reduced motion stays q
   await expect(artwork).toHaveAttribute('src', '/images/reader-night-hero.webp');
   await expect(mark).toHaveAttribute('src', '/images/mr1-mark.webp');
   await expect.poll(() => artwork.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' }).click();
   await page.getByRole('button', { name: 'تفعيل الوضع النهاري' }).click();
+  await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الرئيسية' }).click();
   await expect(artwork).toHaveAttribute('src', '/images/editorial-hero.webp');
   await expect.poll(() => artwork.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await expect.poll(() => mark.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
@@ -187,6 +189,7 @@ for (const theme of ['dark', 'light']) {
     const routes = [
       ['/', '.hero-banner'], ['/quran', '.surah-grid'], ['/quran/1', '.ayah-card'],
       ['/mushaf/1', '.mushaf-paper'], ['/mushaf/604', '.mushaf-paper'],
+      ['/sections', '.sections-grid'],
       ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'], ['/prayer', '.schedule-grid'],
       ['/qibla', '.qibla-layout'], ['/tasbih', '.tasbih-layout'], ['/listen', '.audio-studio'], ['/favorites', '.favorites-empty'],
       ['/memorize', '.practice-settings'], ['/calendar', '.calendar-card'], ['/library', '.library-grid'],
@@ -208,7 +211,7 @@ for (const theme of ['dark', 'light']) {
           const dock = await page.locator('.bottom-nav-wrap').boundingBox();
           expect(dock.x, `${route} dock at ${width}px`).toBeGreaterThanOrEqual(0);
           expect(dock.x + dock.width, `${route} dock at ${width}px`).toBeLessThanOrEqual(width + 1);
-          const header = await page.evaluate(() => [...document.querySelectorAll('.topbar .brand, .global-search, .theme-toggle, .header-favorite')].map((element) => {
+          const header = await page.evaluate(() => [...document.querySelectorAll('.topbar .brand')].map((element) => {
             const rect = element.getBoundingClientRect();
             return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
           }));

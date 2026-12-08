@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpLeft, Bookmark, BookOpen, BookText, CalendarDays, Check, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, Home, Instagram, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Settings, Sparkles, Sun, User, UserCheck,
+  Clock3, Compass, Headphones, Home, Instagram, LayoutGrid, LibraryBig, Moon, Pause, Play, Repeat2, Search, Settings, Sparkles, Sun, User,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
@@ -19,6 +19,7 @@ const mainLinks = [
   { to: '/prayer', label: 'مواقيت الصلاة', icon: Clock3 },
 ];
 const toolLinks = [
+  { to: '/sections', label: 'الأقسام', icon: LayoutGrid },
   { to: '/qibla', label: 'اتجاه القبلة', icon: Compass },
   { to: '/tasbih', label: 'المسبحة الإلكترونية', icon: CircleDot },
   { to: '/favorites', label: 'المفضلة', icon: Bookmark },
@@ -42,7 +43,7 @@ export function Brand({ compact = false }) {
   </Link>;
 }
 
-function GlobalSearch() {
+export function GlobalSearch() {
   const { chapters, adhkar } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -71,13 +72,13 @@ function GlobalSearch() {
     window.setTimeout(() => { if (!wrapper.contains(document.activeElement)) setFocused(false); }, 150);
   }}>
     <form className="global-search" onSubmit={(event) => { event.preventDefault(); if (results[0]) choose(results[0].link); }} role="search">
-      <Search size={17} aria-hidden="true"/>
+      <Search size={16} aria-hidden="true"/>
       <input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => setFocused(true)} placeholder="ابحث عن سورة أو ذكر..." aria-label="ابحث عن سورة أو ذكر" autoComplete="off"/>
       <span className="search-shortcut" aria-hidden="true">/</span>
     </form>
     {focused && normalized && <div className="search-results">
       {results.length ? results.map(({ key, title, subtitle, link, icon: Icon }) => <button type="button" key={key} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(link)}>
-        <span className="search-result-icon"><Icon size={16}/></span><span><strong>{title}</strong><small>{subtitle}</small></span><ChevronLeft size={15}/>
+        <span className="search-result-icon"><Icon size={15}/></span><span><strong>{title}</strong><small>{subtitle}</small></span><ChevronLeft size={14}/>
       </button>) : <div className="search-no-results">لا توجد نتائج مطابقة</div>}
     </div>}
   </div>;
@@ -87,44 +88,37 @@ export function ThemeToggle({ inReader = false }) {
   const { theme, toggleTheme } = useTheme();
   const themeAction = theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الداكن';
   return <button type="button" className={`theme-toggle ${inReader ? 'theme-toggle-reader' : ''}`} onClick={toggleTheme} aria-label={themeAction} title={themeAction}>
-    {theme === 'dark' ? <Sun size={19} aria-hidden="true"/> : <Moon size={19} aria-hidden="true"/>}<span>{theme === 'dark' ? 'نهاري' : 'داكن'}</span>
+    {theme === 'dark' ? <Sun size={17} aria-hidden="true"/> : <Moon size={17} aria-hidden="true"/>}<span>{theme === 'dark' ? 'نهاري' : 'داكن'}</span>
   </button>;
 }
 
 function Topbar() {
-  const { hijriDate, user, profile } = useApp();
-  const route = useLocation();
-  const label = routeLabel(route.pathname);
-  const accountLabel = user
-    ? `الحساب: ${profile?.displayName || user.email || 'مسجّل'}`
-    : 'الحساب وتسجيل الدخول';
-  return <header className="topbar">
+  return <header className="topbar topbar-minimal">
     <div className="topbar-inner">
-      <div className="topbar-identity"><Brand/><div className="topbar-context"><span>مساحتك الإيمانية</span><strong>{route.pathname === '/' ? 'طمأنينةٌ تُضيء يومك' : label}</strong></div></div>
-      <div className="topbar-actions">
-        <GlobalSearch/>
-        <ThemeToggle/>
-        <Link to="/favorites" className="header-favorite" aria-label="المفضلة" title="المفضلة"><Bookmark size={19}/></Link>
-        <Link to="/settings" className="header-settings" aria-label="الإعدادات" title="الإعدادات"><Settings size={19}/></Link>
-        <Link to="/account" className={`header-account ${user ? 'signed-in' : ''}`} aria-label={accountLabel} title={accountLabel}>
-          {user ? <UserCheck size={19}/> : <User size={19}/>}
-        </Link>
-        <div className="topbar-date"><CalendarDays size={17}/><span>{hijriDate}</span></div>
-      </div>
+      <Brand compact/>
     </div>
   </header>;
 }
 
 export function Footer() {
-  return <footer className="footer">
-    <div className="footer-top">
-      <div className="footer-intro"><Brand/><p>رفيقُك اليوميُّ للقرآن والذكر والصلاة.</p></div>
-      <div className="footer-explore"><strong>أقسام سريعة</strong><Link to="/quran">القرآن الكريم</Link><Link to="/adhkar">الأذكار والأدعية</Link><Link to="/prayer">مواقيت الصلاة</Link><Link to="/install">تطبيق الجوال</Link><Link to="/settings">الإعدادات</Link></div>
-      <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noopener noreferrer" aria-label="حسابنا على إنستغرام (يفتح في نافذة جديدة)" title="حسابنا على إنستغرام">
-        <Instagram size={22} aria-hidden="true"/>
-      </a>
+  return <footer className="footer footer-compact">
+    <div className="footer-compact-row">
+      <Brand compact/>
+      <div className="footer-compact-links">
+        <Link to="/quran">القرآن</Link>
+        <Link to="/adhkar">الأذكار</Link>
+        <Link to="/prayer">الصلاة</Link>
+        <Link to="/sections">الأقسام</Link>
+        <Link to="/settings">الإعدادات</Link>
+        <Link to="/install">تطبيق الجوال</Link>
+      </div>
+      <div className="footer-compact-meta">
+        <span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b></span>
+        <a className="footer-social" href="https://www.instagram.com/iammuhannd/" target="_blank" rel="noopener noreferrer" aria-label="حسابنا على إنستغرام (يفتح في نافذة جديدة)" title="حسابنا على إنستغرام">
+          <Instagram size={16} aria-hidden="true"/>
+        </a>
+      </div>
     </div>
-    <div className="footer-bottom"><span>© {new Date().getFullYear()} <b dir="ltr">MR1 ISLAMIC</b></span></div>
   </footer>;
 }
 
@@ -138,32 +132,23 @@ const bottomLinks = [
 
 function BottomNav() {
   const route = useLocation();
-  const [open, setOpen] = useState(false);
-  const container = useRef(null);
-  const moreButton = useRef(null);
-  useEffect(() => { setOpen(false); }, [route.pathname]);
-  useEffect(() => {
-    if (!open) return undefined;
-    const handlePointer = (event) => { if (!container.current?.contains(event.target)) setOpen(false); };
-    const handleKey = (event) => { if (event.key === 'Escape') { setOpen(false); moreButton.current?.focus(); } };
-    document.addEventListener('pointerdown', handlePointer);
-    window.addEventListener('keydown', handleKey);
-    return () => { document.removeEventListener('pointerdown', handlePointer); window.removeEventListener('keydown', handleKey); };
-  }, [open]);
-  const isMoreActive = open || toolLinks.some((item) => route.pathname.startsWith(item.to));
+  const isSectionsActive = route.pathname === '/sections'
+    || toolLinks.some((item) => item.to !== '/sections' && route.pathname.startsWith(item.to))
+    || route.pathname === '/install';
   const isCurrentLink = (to) => to === '/' ? route.pathname === '/' : route.pathname.startsWith(to) || (to === '/mushaf' && route.pathname.startsWith('/quran'));
-  const activeIndex = isMoreActive ? bottomLinks.length : bottomLinks.findIndex(({ to }) => isCurrentLink(to));
+  const activeIndex = isSectionsActive ? bottomLinks.length : bottomLinks.findIndex(({ to }) => isCurrentLink(to));
   const indicatorShift = `translateX(calc(${-100 * Math.max(activeIndex, 0)}% - ${2 * Math.max(activeIndex, 0)}px))`;
-  return <div className="bottom-nav-wrap" ref={container}>
+  return <div className="bottom-nav-wrap">
     <nav className="bottom-nav" aria-label="التنقل السفلي">
       <span className="bottom-nav-indicator" aria-hidden="true" style={{ transform: indicatorShift, opacity: activeIndex < 0 ? 0 : 1 }}/>
       {bottomLinks.map(({ to, label, icon: Icon }) => {
         const isCurrent = isCurrentLink(to);
-        return <Link key={to} to={to} aria-current={isCurrent ? (route.pathname === to ? 'page' : 'location') : undefined} className={`bottom-link ${isCurrent && !open ? 'active' : ''}`}><Icon size={21} strokeWidth={1.8}/><span>{label}</span></Link>;
+        return <Link key={to} to={to} aria-current={isCurrent ? (route.pathname === to ? 'page' : 'location') : undefined} className={`bottom-link ${isCurrent && !isSectionsActive ? 'active' : ''}`}><Icon size={20} strokeWidth={1.8}/><span>{label}</span></Link>;
       })}
-      <button ref={moreButton} type="button" className={`bottom-link bottom-more-toggle ${isMoreActive ? 'active' : ''}`} aria-expanded={open} aria-controls={open ? 'bottom-more-menu' : undefined} onClick={() => setOpen((value) => !value)}><LayoutGrid size={20}/><span>المزيد</span></button>
+      <Link to="/sections" aria-current={route.pathname === '/sections' ? 'page' : undefined} className={`bottom-link bottom-sections-link ${isSectionsActive ? 'active' : ''}`}>
+        <LayoutGrid size={19}/><span>الأقسام</span>
+      </Link>
     </nav>
-    {open && <div className="bottom-more" id="bottom-more-menu"><span>اكتشف المزيد</span>{toolLinks.map(({ to, label, icon: Icon }) => <Link to={to} key={to} aria-current={route.pathname === to ? 'page' : undefined} onClick={() => setOpen(false)}><Icon size={19}/>{label}<ChevronLeft size={16}/></Link>)}<Link to="/quran" aria-current={route.pathname === '/quran' ? 'page' : undefined} onClick={() => setOpen(false)}><BookText size={19}/>فهرس السور<ChevronLeft size={16}/></Link></div>}
   </div>;
 }
 
@@ -216,15 +201,15 @@ export function SectionHeading({ eyebrow, title, subtitle, to, action = 'عرض 
 
 const sectionNumbers = {
   quran: '01', mushaf: '01', memorize: '02', adhkar: '03', prayer: '04',
-  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10', settings: '11', account: '12', install: '13',
+  calendar: '05', listen: '06', qibla: '07', tasbih: '08', library: '09', favorites: '10', settings: '11', account: '12', install: '13', sections: '14',
 };
 
 export function PageHeading({ eyebrow, title, description, icon: Icon, children }) {
   const route = useLocation();
   const section = route.pathname.split('/')[1];
   return <div className={`page-heading page-heading-${section}`}>
-    <div className="page-heading-copy"><span className="page-eyebrow">{Icon && <Icon size={15}/>} {eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
-    <div className="page-heading-visual" aria-hidden="true"><span className="page-visual-number">{sectionNumbers[section]}</span><span className="page-visual-icon">{Icon && <Icon size={34} strokeWidth={1.5}/>}</span><span className="page-visual-star">✳</span></div>
+    <div className="page-heading-copy"><span className="page-eyebrow">{Icon && <Icon size={13}/>} {eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
+    <div className="page-heading-visual" aria-hidden="true"><span className="page-visual-number">{sectionNumbers[section]}</span><span className="page-visual-icon">{Icon && <Icon size={22} strokeWidth={1.6}/>}</span></div>
     {children && <div className="page-heading-actions">{children}</div>}
   </div>;
 }

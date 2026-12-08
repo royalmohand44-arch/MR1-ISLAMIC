@@ -10,12 +10,14 @@ test('the default dark theme, saved day mode, reload and reader switch stay in s
   await expect(page.locator('.dashboard')).toBeVisible();
   expect(await themeOf(page)).toBe('dark');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#151517');
+  await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' }).click();
+  await expect(page).toHaveURL(/#\/sections$/);
   const switcher = page.getByRole('button', { name: 'تفعيل الوضع النهاري' });
   await switcher.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mr1-theme'))).toBe('light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f1eee5');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#faf6eb');
   await expect(page.getByRole('button', { name: 'تفعيل الوضع الداكن' })).toBeFocused();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -39,6 +41,7 @@ test('the default dark theme, saved day mode, reload and reader switch stay in s
   await page.keyboard.press('ArrowRight');
   await expect(paper).toHaveAttribute('data-page', '34');
   await page.getByRole('link', { name: 'العودة إلى فهرس السور' }).click();
+  await page.getByRole('navigation', { name: 'التنقل السفلي' }).getByRole('link', { name: 'الأقسام' }).click();
   await expect(page.getByRole('button', { name: 'تفعيل الوضع النهاري' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mr1-theme'))).toBe('dark');
 });
@@ -56,7 +59,7 @@ test('saved or invalid preferences are applied before React loads', async ({ pag
   await page.route('**/*', (route) => route.request().resourceType() === 'script' ? route.abort() : route.continue());
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f1eee5');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#faf6eb');
   expect(await page.locator('#root').evaluate((root) => root.childElementCount)).toBe(0);
   await page.evaluate(() => localStorage.setItem('mr1-theme', 'unexpected'));
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -68,7 +71,7 @@ test('theme changes synchronize between a regular tab and the immersive reader',
   await mockApis(page, { offline: true });
   const reader = await context.newPage();
   await mockApis(reader, { offline: true });
-  await page.goto('/#/');
+  await page.goto('/#/sections');
   await reader.goto('/#/mushaf/1');
   await expect(reader.locator('.mushaf-paper')).toBeVisible();
   await page.getByRole('button', { name: 'تفعيل الوضع النهاري' }).click();
@@ -88,8 +91,8 @@ test('the theme still switches during the session if local storage is unavailabl
   await mockApis(page, { offline: true });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/#/');
-  await expect(page.locator('.dashboard')).toBeVisible();
+  await page.goto('/#/sections');
+  await expect(page.locator('.sections-grid')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'تفعيل الوضع النهاري' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

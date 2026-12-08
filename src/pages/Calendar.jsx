@@ -60,8 +60,8 @@ export default function CalendarPage() {
             const isToday = currentMonth && row.day === today.day;
             const occasion = occasions.find((event) => event.day === row.day);
             return <button type="button" key={row.day} className={`calendar-day ${selected?.day === row.day ? 'selected' : ''} ${isToday ? 'is-today' : ''}`} aria-pressed={selected?.day === row.day}
-              aria-label={`${formatGregorian(row.date, location.timeZone)}، ${row.hijri.label}${isToday ? '، اليوم' : ''}${occasion ? `، ${occasion.name}` : ''}`} onClick={() => setSelectedDay(row.day)}>
-              <strong>{toArabic(row.day)}</strong><small>{toArabic(row.hijri.day)}</small>{occasion && <i aria-hidden="true"/>}
+              aria-label={`${toArabic(row.day)} ${toArabic(row.hijri.day)} — ${formatGregorian(row.date, location.timeZone)}، ${row.hijri.label}${isToday ? '، اليوم' : ''}${occasion ? `، ${occasion.name}` : ''}`} onClick={() => setSelectedDay(row.day)}>
+              <strong>{toArabic(row.day)}</strong> <small>{toArabic(row.hijri.day)}</small>{occasion && <i aria-hidden="true"/>}
             </button>;
           })}
         </div>

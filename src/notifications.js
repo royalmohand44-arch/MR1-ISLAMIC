@@ -3,12 +3,40 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Geolocation } from '@capacitor/geolocation';
 import { calculateTimings, cleanTime, PRAYERS, zonedParts } from './lib';
 
-const ADHAN_AUDIO_SRC = `${import.meta.env.BASE_URL || '/'}audio/adhan-makkah.mp3`;
-const ADHAN_CHANNEL_ID = 'mr1-adhan';
-const ADHKAR_CHANNEL_ID = 'mr1-adhkar';
+const BASE_URL = import.meta.env.BASE_URL || '/';
+const ADHAN_AUDIO_SRC = `${BASE_URL}audio/adhan-makkah.mp3`;
+const NOTIFICATION_ICON = `${BASE_URL}icons/icon-192.png`;
+const ADHAN_CHANNEL_ID = 'mr1-adhan-v2';
+const ADHKAR_CHANNEL_ID = 'mr1-adhkar-v2';
 const NOTIFIED_LOG_KEY = 'mr1-notified-log';
+const PERIODIC_SLOT_KEY = 'mr1-periodic-dhikr-slot';
+
+export const DHIKR_REMINDER_OPTIONS = [
+  { id: 'salawat', label: 'الصلاة على النبي ﷺ', text: 'اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ', audio: 'audio/dhikr-salawat.mp3', rawSound: 'dhikr_salawat', channelId: 'mr1-dhikr-salawat' },
+  { id: 'istighfar', label: 'الاستغفار', text: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ', audio: 'audio/dhikr-istighfar.mp3', rawSound: 'dhikr_istighfar', channelId: 'mr1-dhikr-istighfar' },
+  { id: 'tasbih', label: 'التسبيح', text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', audio: 'audio/dhikr-tasbih.mp3', rawSound: 'dhikr_tasbih', channelId: 'mr1-dhikr-tasbih' },
+  { id: 'hawqala', label: 'الحوقلة', text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ', audio: 'audio/dhikr-hawqala.mp3', rawSound: 'dhikr_hawqala', channelId: 'mr1-dhikr-hawqala' },
+  { id: 'tahlil', label: 'التهليل', text: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', audio: 'audio/dhikr-tahlil.mp3', rawSound: 'dhikr_tahlil', channelId: 'mr1-dhikr-tahlil' },
+];
+
+export const DHIKR_INTERVAL_OPTIONS = [
+  { value: 15, label: 'كل ١٥ دقيقة' },
+  { value: 30, label: 'كل ٣٠ دقيقة' },
+  { value: 60, label: 'كل ساعة' },
+  { value: 120, label: 'كل ساعتين' },
+];
+
+export function pickPeriodicDhikr(phraseSetting = 'rotate', slotIndex = 0) {
+  if (phraseSetting && phraseSetting !== 'rotate') {
+    const exact = DHIKR_REMINDER_OPTIONS.find((item) => item.id === phraseSetting);
+    if (exact) return exact;
+  }
+  const index = Math.abs(Number(slotIndex) || 0) % DHIKR_REMINDER_OPTIONS.length;
+  return DHIKR_REMINDER_OPTIONS[index];
+}
 
 let adhanPlayer = null;
+let dhikrPlayer = null;
 let channelsInitialized = false;
 
 export function getAdhanAudioElement() {
@@ -26,6 +54,7 @@ export function playAdhanSound(volume = 0.9, onEnd) {
   player.volume = Math.min(1, Math.max(0.1, Number(volume) || 0.9));
   player.currentTime = 0;
   player.onended = () => onEnd?.();
+  player.onerror = () => onEnd?.();
   return player.play().then(() => true).catch(() => false);
 }
 
@@ -33,6 +62,36 @@ export function stopAdhanSound() {
   if (!adhanPlayer) return;
   adhanPlayer.pause();
   try { adhanPlayer.currentTime = 0; } catch { /* ignore */ }
+}
+
+export function playDhikrSound(phraseId = 'salawat', volume = 0.85, onEnd) {
+  if (typeof Audio === 'undefined') return Promise.resolve(false);
+  stopDhikrSound();
+  const item = pickPeriodicDhikr(phraseId, 0);
+  const player = new Audio(`${BASE_URL}${item.audio}`);
+  player.volume = Math.min(1, Math.max(0.1, Number(volume) || 0.85));
+  player.onended = () => {
+    dhikrPlayer = null;
+    onEnd?.();
+  };
+  player.onerror = () => {
+    dhikrPlayer = null;
+    onEnd?.();
+  };
+  dhikrPlayer = player;
+  return player.play().then(() => true).catch(() => {
+    dhikrPlayer = null;
+    return false;
+  });
+}
+
+export function stopDhikrSound() {
+  if (!dhikrPlayer) return;
+  try {
+    dhikrPlayer.pause();
+    dhikrPlayer.currentTime = 0;
+  } catch { /* ignore */ }
+  dhikrPlayer = null;
 }
 
 export async function getPermissionStates() {
@@ -99,6 +158,17 @@ export async function ensureNativeChannels() {
       visibility: 1,
       vibration: true,
     });
+    for (const item of DHIKR_REMINDER_OPTIONS) {
+      await LocalNotifications.createChannel({
+        id: item.channelId,
+        name: `ذكر دوري: ${item.label}`,
+        description: item.text,
+        importance: 4,
+        visibility: 1,
+        sound: item.rawSound,
+        vibration: true,
+      });
+    }
   } catch { /* channel creation can fail on older Android versions */ }
 }
 
@@ -124,7 +194,7 @@ export async function scheduleAppNotifications({ settings, location, methodId })
   try {
     const pending = await LocalNotifications.getPending();
     if (pending.notifications?.length) {
-      await LocalNotifications.cancel({ notifications: pending.notifications });
+      await LocalNotifications.cancel({ notifications: pending.notifications.map((item) => ({ id: item.id })) });
     }
     if (!settings?.notificationsEnabled) return;
     const perm = await LocalNotifications.checkPermissions();
@@ -143,6 +213,7 @@ export async function scheduleAppNotifications({ settings, location, methodId })
         if (!settings.prayerAlerts?.[prayer.key]) continue;
         const at = zonedDateForClock(now, location.timeZone, timings[prayer.key], dayOffset, offset);
         if (!at || at.getTime() <= Date.now() + 5000) continue;
+        const playAdhan = Boolean(settings.adhanAudioEnabled && offset === 0);
         notifications.push({
           id: idCounter++,
           title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
@@ -150,9 +221,17 @@ export async function scheduleAppNotifications({ settings, location, methodId })
             ? `متبقي ${offset} دقائق على أذان ${prayer.label} في ${location.label}`
             : `حيّ على الصلاة — موعد صلاة ${prayer.label} في ${location.label}`,
           schedule: { at, allowWhileIdle: true },
-          channelId: ADHAN_CHANNEL_ID,
-          sound: settings.adhanAudioEnabled ? 'adhan_makkah.mp3' : undefined,
-          extra: { route: '/prayer', kind: 'prayer', prayer: prayer.key },
+          channelId: playAdhan ? ADHAN_CHANNEL_ID : ADHKAR_CHANNEL_ID,
+          smallIcon: 'ic_stat_mr1',
+          iconColor: '#2F4B3E',
+          sound: playAdhan ? 'adhan_makkah.mp3' : undefined,
+          extra: {
+            route: '/prayer',
+            kind: playAdhan ? 'adhan' : 'prayer',
+            prayer: prayer.key,
+            prayerLabel: prayer.label,
+            timeLabel: timings[prayer.key],
+          },
         });
       }
     }
@@ -173,28 +252,71 @@ export async function scheduleAppNotifications({ settings, location, methodId })
         body: spec.body,
         schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
         channelId: ADHKAR_CHANNEL_ID,
+        smallIcon: 'ic_stat_mr1',
+        iconColor: '#2F4B3E',
         extra: { route: spec.route, kind: 'adhkar', period: spec.key },
       });
     }
 
+    // Periodic spoken Dhikr reminders for the next 24h
+    if (settings.periodicDhikrEnabled) {
+      const intervalMin = Math.max(15, Number(settings.periodicDhikrInterval) || 30);
+      const intervalMs = intervalMin * 60000;
+      const maxCount = Math.min(20, Math.floor((24 * 60) / intervalMin));
+      let dhikrId = 3001;
+      for (let step = 1; step <= maxCount; step += 1) {
+        const at = new Date(now.getTime() + step * intervalMs);
+        const phrase = pickPeriodicDhikr(settings.periodicDhikrPhrase, step - 1);
+        const useVoice = settings.periodicDhikrSound !== false;
+        notifications.push({
+          id: dhikrId++,
+          title: `تذكير بالذكر · ${phrase.label}`,
+          body: phrase.text,
+          schedule: { at, allowWhileIdle: true },
+          channelId: useVoice ? phrase.channelId : ADHKAR_CHANNEL_ID,
+          smallIcon: 'ic_stat_mr1',
+          iconColor: '#2F4B3E',
+          sound: useVoice ? `${phrase.rawSound}.mp3` : undefined,
+          extra: { route: '/tasbih', kind: 'periodic-dhikr', phraseId: phrase.id },
+        });
+      }
+    }
+
     if (notifications.length) {
-      await LocalNotifications.schedule({ notifications });
+      try {
+        await LocalNotifications.schedule({ notifications });
+      } catch {
+        // Fallback without allowWhileIdle if exact alarm permission is restricted
+        const relaxed = notifications.map((item) => ({
+          ...item,
+          schedule: item.schedule?.at ? { at: item.schedule.at } : { on: item.schedule?.on, repeats: item.schedule?.repeats },
+        }));
+        await LocalNotifications.schedule({ notifications: relaxed }).catch(() => {});
+      }
     }
   } catch { /* native scheduling failure should not break app */ }
 }
 
-export async function showInstantNotification(title, body, route = '/') {
+export async function showInstantNotification(title, body, route = '/', options = {}) {
+  const cleanTitle = title || 'MR1 Islamic';
+  const cleanBody = body || '';
+
   if (Capacitor.isNativePlatform()) {
     try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return false;
       await ensureNativeChannels();
       await LocalNotifications.schedule({
         notifications: [{
-          id: 9001,
-          title,
-          body,
-          schedule: { at: new Date(Date.now() + 300) },
-          channelId: ADHKAR_CHANNEL_ID,
-          extra: { route },
+          id: 9001 + Math.floor(Math.random() * 900),
+          title: cleanTitle,
+          body: cleanBody,
+          schedule: { at: new Date(Date.now() + 400) },
+          channelId: options.channelId || ADHKAR_CHANNEL_ID,
+          smallIcon: 'ic_stat_mr1',
+          iconColor: '#2F4B3E',
+          sound: options.sound || undefined,
+          extra: { route, kind: options.kind || 'info' },
         }],
       });
       return true;
@@ -204,16 +326,24 @@ export async function showInstantNotification(title, body, route = '/') {
     try {
       const reg = await navigator.serviceWorker?.getRegistration?.();
       if (reg?.showNotification) {
-        await reg.showNotification(title, {
-          body,
-          icon: `${import.meta.env.BASE_URL || '/'}icons/icon-192.png`,
+        await reg.showNotification(cleanTitle, {
+          body: cleanBody,
+          icon: NOTIFICATION_ICON,
+          badge: NOTIFICATION_ICON,
+          tag: options.tag || `mr1-${Date.now()}`,
           dir: 'rtl',
           lang: 'ar',
           data: { route },
         });
         return true;
       }
-      new Notification(title, { body, dir: 'rtl', lang: 'ar', icon: `${import.meta.env.BASE_URL || '/'}icons/icon-192.png` });
+      new Notification(cleanTitle, {
+        body: cleanBody,
+        dir: 'rtl',
+        lang: 'ar',
+        icon: NOTIFICATION_ICON,
+        badge: NOTIFICATION_ICON,
+      });
       return true;
     } catch { return false; }
   }
@@ -244,6 +374,8 @@ export function checkDueWebTriggers({ settings, timings, now, timeZone }) {
       return {
         kind: 'prayer',
         prayer: prayer.key,
+        prayerLabel: prayer.label,
+        timeLabel: clean,
         title: offset ? `اقتربت صلاة ${prayer.label}` : `حان الآن موعد صلاة ${prayer.label}`,
         body: offset ? `متبقي ${offset} دقائق على أذان ${prayer.label}` : `حيّ على الصلاة — حان موعد صلاة ${prayer.label}`,
         route: '/prayer',
@@ -269,5 +401,34 @@ export function checkDueWebTriggers({ settings, timings, now, timeZone }) {
       return { kind: 'adhkar', ...item, playAdhan: false };
     }
   }
+
+  if (settings.periodicDhikrEnabled) {
+    const intervalMin = Math.max(15, Number(settings.periodicDhikrInterval) || 30);
+    if (nowMinutes % intervalMin === 0) {
+      const slot = Math.floor(nowMinutes / intervalMin);
+      const key = `periodic:${intervalMin}:${slot}`;
+      if (!log.fired[key]) {
+        log.fired[key] = true;
+        try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
+        let rotateIdx = slot;
+        try {
+          const prev = Number(localStorage.getItem(PERIODIC_SLOT_KEY) || 0);
+          rotateIdx = prev;
+          localStorage.setItem(PERIODIC_SLOT_KEY, String((prev + 1) % DHIKR_REMINDER_OPTIONS.length));
+        } catch { /* ignore */ }
+        const phrase = pickPeriodicDhikr(settings.periodicDhikrPhrase, rotateIdx);
+        return {
+          kind: 'periodic-dhikr',
+          phraseId: phrase.id,
+          title: `تذكير بالذكر · ${phrase.label}`,
+          body: phrase.text,
+          route: '/tasbih',
+          playAdhan: false,
+          playDhikrVoice: settings.periodicDhikrSound !== false,
+        };
+      }
+    }
+  }
+
   return null;
 }

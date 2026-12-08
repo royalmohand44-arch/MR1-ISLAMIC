@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mockApis } from './mocks.js';
 
 const routes = [
-  ['/', '.hero-banner'], ['/quran', '.surah-grid'], ['/quran/1', '.ayah-card'],
+  ['/', '.hero-banner'], ['/sections', '.sections-grid'], ['/quran', '.surah-grid'], ['/quran/1', '.ayah-card'],
   ['/mushaf/1', '.mushaf-paper'], ['/adhkar', '.category-grid'], ['/adhkar/1', '.dhikr-card'],
   ['/listen', '.audio-studio'], ['/prayer', '.schedule-grid'], ['/qibla', '.qibla-layout'],
   ['/tasbih', '.tasbih-layout'], ['/favorites', '.favorites-empty'],
@@ -13,7 +13,7 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const width of [390, 1440]) {
   for (const theme of ['dark', 'light']) {
-    test(`automated WCAG checks in ${theme} mode at ${width}px including the open dock menu`, async ({ page }) => {
+    test(`automated WCAG checks in ${theme} mode at ${width}px including Sections hub`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.addInitScript((choice) => localStorage.setItem('mr1-theme', choice), theme);
       await page.setViewportSize({ width, height: 900 });
@@ -28,10 +28,6 @@ for (const width of [390, 1440]) {
         const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
         expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), route).toEqual([]);
       }
-      await page.goto('/#/');
-      await page.getByRole('button', { name: 'المزيد' }).click();
-      const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-      expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), 'open more menu').toEqual([]);
     });
   }
 }

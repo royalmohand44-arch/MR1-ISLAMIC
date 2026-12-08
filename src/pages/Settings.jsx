@@ -1,350 +1,543 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import {
-  Bell, BookOpen, CheckCircle2, Clock3, Download, Globe, Headphones,
-  LocateFixed, LogIn, LogOut, MapPin, Moon, Pause, Play, Settings as SettingsIcon, ShieldCheck,
-  Sparkles, Sun, Trash2, User, UserCheck, Volume2, Wifi, WifiOff,
+  Bell, BookOpen, Check, Download, LocateFixed, MapPin, Moon, Play,
+  Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Sun, Trash2, Volume2, Wifi, WifiOff,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
 import { CITIES, METHODS, PRAYERS, toArabic } from '../lib';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../editions';
+import { DHIKR_INTERVAL_OPTIONS, DHIKR_REMINDER_OPTIONS } from '../notifications';
 import { formatBytesArabic } from '../offline';
-import { showInstantNotification } from '../notifications';
 import { PageHeading } from '../components/UI';
-import CitySearch from '../components/CitySearch';
 import InstallAppCard from '../components/InstallAppCard';
 
 const ADHKAR_SCHEDULES = [
-  { key: 'morning', label: 'أذكار الصباح', hint: 'تنبيه يومي في بداية اليوم' },
-  { key: 'evening', label: 'أذكار المساء', hint: 'تنبيه يومي في المساء' },
-  { key: 'sleep', label: 'أذكار النوم', hint: 'تنبيه يومي قبل النوم' },
+  { key: 'morning', label: 'أذكار الصباح' },
+  { key: 'evening', label: 'أذكار المساء' },
+  { key: 'sleep', label: 'أذكار النوم' },
 ];
-
-const OFFSET_OPTIONS = [
-  { value: 0, label: 'عند دخول الوقت تمامًا' },
-  { value: 5, label: 'قبل الأذان بـ ٥ دقائق' },
-  { value: 10, label: 'قبل الأذان بـ ١٠ دقائق' },
-  { value: 15, label: 'قبل الأذان بـ ١٥ دقيقة' },
-];
-
-const PERMISSION_LABELS = {
-  granted: 'مُفعّل',
-  denied: 'مرفوض',
-  prompt: 'بانتظار الإذن',
-  unsupported: 'غير متاح في هذا المتصفح',
-};
 
 export default function Settings() {
+  const { theme, setTheme } = useTheme();
   const {
-    online, settings, updateSettings, permissions, requestPermissionsFlow,
-    location, setLocation, locate, locationBusy, methodId, setMethodId,
+    online, location, setLocation, locate, locationBusy,
+    methodId, setMethodId,
+    settings, updateSettings, permissions, requestPermissionsFlow,
+    adhanPlaying, previewAdhan, stopAdhan, previewPeriodicDhikr,
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
+    tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
     offlineAudio, removeOfflineAudioItem, clearOfflineAudio,
-    adhanPlaying, previewAdhan, notify,
-    user, profile, syncStatus, signOutAccount,
   } = useApp();
-  const { theme, toggleTheme } = useTheme();
-  const offlineEntries = Object.values(offlineAudio || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
-  const totalAudioBytes = offlineEntries.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
 
-  const toggleMasterNotifications = async () => {
-    if (!settings.notificationsEnabled) {
-      const state = await requestPermissionsFlow({ askLocation: false });
-      updateSettings({ notificationsEnabled: true });
-      if (state.notifications !== 'granted') {
-        notify('تم تفعيل المنبّه داخل التطبيق — اسمح بإشعارات النظام للتنبيهات الخارجية');
-      }
-      return;
-    }
-    updateSettings({ notificationsEnabled: false });
-    notify('تم إيقاف التنبيهات');
+  const savedAudioEntries = Object.values(offlineAudio || {});
+
+  const togglePrayerAlert = (key) => {
+    updateSettings({
+      prayerAlerts: {
+        ...settings.prayerAlerts,
+        [key]: !settings.prayerAlerts?.[key],
+      },
+    });
   };
 
-  const testNotification = async () => {
-    const ok = await showInstantNotification('تذكير MR1 Islamic', 'الأذان وتنبيهات الأذكار تعمل بنجاح.', '/settings');
-    if (ok) notify('تم إرسال إشعار تجريبي');
-    else notify('يرجى السماح بالإشعارات من المتصفح أو النظام لتجربة الإشعار الخارجي');
+  const updateAdhkarReminder = (key, patch) => {
+    updateSettings({
+      adhkarReminders: {
+        ...settings.adhkarReminders,
+        [key]: {
+          ...settings.adhkarReminders?.[key],
+          ...patch,
+        },
+      },
+    });
   };
 
-  return <div className="inner-page settings-page">
-    <PageHeading eyebrow="تَخْصِيصُ التَّجْرِبَةِ" title="الإعدادات" description="تحكّم في التنبيهات، صوت الأذان، مواعيد الأذكار، والتنزيلات دون إنترنت." icon={SettingsIcon}/>
+  const permissionLabel = (state) => {
+    if (state === 'granted') return 'مسموح';
+    if (state === 'denied') return 'مرفوض';
+    if (state === 'unsupported') return 'غير مدعوم';
+    return 'قيد الطلب';
+  };
 
-    <div className="settings-status-strip surface">
-      <span>{online ? <><Wifi size={16}/> متصل بالإنترنت</> : <><WifiOff size={16}/> وضع عدم الاتصال (الميزات الأساسية نشطة 100%)</>}</span>
-      <Link to="/listen" className="subtle-link">إدارة تلاوات السور ←</Link>
-    </div>
+  return (
+    <div className="inner-page settings-page">
+      <PageHeading
+        eyebrow="تخصيص التطبيق"
+        title="الإعدادات"
+        description="الصلاة، التنبيهات، الذكر الصوتي، القراءة، والأوفلاين."
+        icon={SettingsIcon}
+      />
 
-    <div className="settings-grid">
-      {/* 0. Account & Cloud Sync */}
-      <section className="settings-card surface settings-card-wide" aria-labelledby="set-account">
-        <div className="settings-card-head">
-          <span className="settings-card-icon">{user ? <UserCheck size={19}/> : <User size={19}/>}</span>
-          <div>
-            <h2 id="set-account">الحساب والمزامنة السحابية</h2>
-            <p>{user ? `مسجّل باسم: ${profile?.displayName || user.email}` : 'سجّل دخولك أو أنشئ حسابًا خفيفًا لحفظ مفضلتك وتقدمك على كل أجهزتك'}</p>
-          </div>
-        </div>
-        <div className="settings-row">
-          <div>
-            <strong>{user ? 'الحالة: حساب مفعّل' : 'الوضع الحالي: ضيف (محلي)'}</strong>
-            <small>{user ? (syncStatus === 'synced' ? 'متزامن مع قاعدة البيانات' : syncStatus === 'syncing' ? 'جارٍ المزامنة...' : profile?.email || user.email) : 'البيانات محفوظة على هذا الجهاز ويمكن مزامنتها فور التسجيل'}</small>
-          </div>
-          <div className="settings-actions-inline">
-            <Link to="/account" className="button button-primary">
-              {user ? <><UserCheck size={16}/> إدارة الحساب</> : <><LogIn size={16}/> دخول / إنشاء حساب</>}
-            </Link>
-            {user && (
-              <button type="button" className="button button-secondary" onClick={signOutAccount}>
-                <LogOut size={16}/> تسجيل الخروج
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
+      <div className="settings-status-strip surface">
+        <span>{online ? <Wifi size={15} /> : <WifiOff size={15} />} {online ? 'متصل بالإنترنت' : 'وضع عدم الاتصال'}</span>
+        <span><MapPin size={15} /> {location.label}</span>
+        <span><Bell size={15} /> {settings.notificationsEnabled ? 'التنبيهات مفعّلة' : 'التنبيهات متوقفة'}</span>
+      </div>
 
-      {/* 1. Appearance & Reading */}
-      <section className="settings-card surface" aria-labelledby="set-appearance">
-        <div className="settings-card-head">
-          <span className="settings-card-icon">{theme === 'dark' ? <Moon size={19}/> : <Sun size={19}/>}</span>
-          <div><h2 id="set-appearance">المظهر والقراءة</h2><p>تخصيص الألوان وحجم خط الآيات والتفسير</p></div>
-        </div>
-        <div className="settings-row">
-          <div><strong>مظهر التطبيق</strong><small>الوضع الداكن أو الوضع النهاري الدافئ</small></div>
-          <button type="button" className="button button-secondary" onClick={toggleTheme}>
-            {theme === 'dark' ? <><Sun size={16}/> التبديل للنهاري</> : <><Moon size={16}/> التبديل للداكن</>}
-          </button>
-        </div>
-        <div className="settings-row">
-          <div><strong>حجم خط القراءة</strong><small>الحالي: {toArabic(settings.quranFontSize)} نقطة</small></div>
-          <div className="settings-range-wrap">
-            <input type="range" min="24" max="46" step="2" value={settings.quranFontSize} aria-label="حجم خط القرآن"
-              onChange={(event) => updateSettings({ quranFontSize: Number(event.target.value) })}/>
-          </div>
-        </div>
-        <label className="settings-field">
-          <span>التفسير الافتراضي</span>
-          <select value={settings.defaultTafsir} onChange={(event) => {
-            const val = event.target.value;
-            updateSettings({ defaultTafsir: val });
-            try { localStorage.setItem('mr1-tafsir-edition', val); } catch { /* ignore */ }
-          }}>
-            {TAFSIR_EDITIONS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}{item.id === 'ar.muyassar' ? ' (محلي بدون إنترنت)' : ' (أونلاين)'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="settings-field">
-          <span>ترجمة المعاني الافتراضية</span>
-          <select value={settings.defaultTranslation} onChange={(event) => {
-            const val = event.target.value;
-            updateSettings({ defaultTranslation: val });
-            try { localStorage.setItem('mr1-translation-edition', val); } catch { /* ignore */ }
-          }}>
-            <option value="">بدون ترجمة</option>
-            {TRANSLATION_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>
-      </section>
-
-      {/* 2. Adhan & Prayer Alerts */}
-      <section className="settings-card surface" aria-labelledby="set-adhan">
-        <div className="settings-card-head">
-          <span className="settings-card-icon"><Bell size={19}/></span>
-          <div><h2 id="set-adhan">الأذان وتنبيهات الصلاة</h2><p>تفعيل تنبيهات الصلوات الخمس وصوت الأذان</p></div>
-        </div>
-        <div className="settings-row">
-          <div><strong>تفعيل تنبيهات الصلاة والأذكار</strong><small>جدولة التنبيهات اليومية تلقائيًا</small></div>
-          <button type="button" role="switch" aria-checked={settings.notificationsEnabled} className={`switch-pill ${settings.notificationsEnabled ? 'on' : ''}`} onClick={toggleMasterNotifications}>
-            {settings.notificationsEnabled ? 'مُفعّل' : 'متوقف'}
-          </button>
-        </div>
-        <div className="settings-row">
-          <div><strong>تشغيل صوت الأذان</strong><small>أذان مكة المكرمة (يعمل بدون إنترنت)</small></div>
-          <button type="button" role="switch" aria-checked={settings.adhanAudioEnabled} className={`switch-pill ${settings.adhanAudioEnabled ? 'on' : ''}`} onClick={() => updateSettings({ adhanAudioEnabled: !settings.adhanAudioEnabled })}>
-            {settings.adhanAudioEnabled ? 'مُفعّل' : 'صامت'}
-          </button>
-        </div>
-        <div className="settings-row">
-          <div><strong>مستوى صوت الأذان</strong><small>{toArabic(Math.round(settings.adhanVolume * 100))}٪</small></div>
-          <div className="settings-range-wrap">
-            <input type="range" min="0.1" max="1" step="0.1" value={settings.adhanVolume} aria-label="مستوى صوت الأذان"
-              onChange={(event) => updateSettings({ adhanVolume: Number(event.target.value) })}/>
-          </div>
-        </div>
-        <div className="settings-actions-inline">
-          <button type="button" className="button button-primary" onClick={previewAdhan}>
-            {adhanPlaying ? <><Pause size={16}/> إيقاف الأذان</> : <><Volume2 size={16}/> تجربة صوت الأذان</>}
-          </button>
-          <button type="button" className="button button-secondary" onClick={testNotification}>
-            <Bell size={16}/> إشعار تجريبي
-          </button>
-        </div>
-        <label className="settings-field">
-          <span>موعد التنبيه</span>
-          <select value={settings.prayerReminderOffset} onChange={(event) => updateSettings({ prayerReminderOffset: Number(event.target.value) })}>
-            {OFFSET_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-          </select>
-        </label>
-        <div className="settings-prayer-toggles" role="group" aria-label="الصلوات المُفعّل تنبيهها">
-          {PRAYERS.map((prayer) => {
-            const active = Boolean(settings.prayerAlerts?.[prayer.key]);
-            return <button type="button" key={prayer.key} aria-pressed={active} className={`chip-toggle ${active ? 'active' : ''}`}
-              onClick={() => updateSettings({ prayerAlerts: { ...settings.prayerAlerts, [prayer.key]: !active } })}>
-              {prayer.label}
-            </button>;
-          })}
-        </div>
-      </section>
-
-      {/* 3. Custom Adhkar Reminders */}
-      <section className="settings-card surface" aria-labelledby="set-adhkar">
-        <div className="settings-card-head">
-          <span className="settings-card-icon"><Sparkles size={19}/></span>
-          <div><h2 id="set-adhkar">تنبيهات الأذكار اليومية</h2><p>حدّد أوقات التذكير لأذكار الصباح والمساء والنوم</p></div>
-        </div>
-        <div className="adhkar-schedule-list">
-          {ADHKAR_SCHEDULES.map(({ key, label, hint }) => {
-            const item = settings.adhkarReminders?.[key] || { enabled: true, time: '06:00' };
-            return <div className="adhkar-schedule-item" key={key}>
-              <div><strong>{label}</strong><small>{hint}</small></div>
-              <div className="adhkar-schedule-controls">
-                <input type="time" aria-label={`وقت ${label}`} value={item.time}
-                  onChange={(event) => updateSettings({
-                    adhkarReminders: { ...settings.adhkarReminders, [key]: { ...item, time: event.target.value } },
-                  })}/>
-                <button type="button" role="switch" aria-checked={item.enabled} aria-label={`تفعيل ${label}`}
-                  className={`switch-pill ${item.enabled ? 'on' : ''}`}
-                  onClick={() => updateSettings({
-                    adhkarReminders: { ...settings.adhkarReminders, [key]: { ...item, enabled: !item.enabled } },
-                  })}>
-                  {item.enabled ? 'مُفعّل' : 'متوقف'}
-                </button>
-              </div>
-            </div>;
-          })}
-        </div>
-      </section>
-
-      {/* 4. Location & Prayer Calculation */}
-      <section className="settings-card surface" aria-labelledby="set-location">
-        <div className="settings-card-head">
-          <span className="settings-card-icon"><MapPin size={19}/></span>
-          <div><h2 id="set-location">الموقع ومواقيت الصلاة</h2><p>ضبط المدينة وطريقة الحساب أو العمل المحلي الدائم</p></div>
-        </div>
-        <label className="settings-field">
-          <span>المدينة الحالية</span>
-          <select value={location.id} onChange={(event) => {
-            const city = CITIES.find((item) => item.id === event.target.value);
-            if (city) setLocation(city);
-          }}>
-            {location.id === 'current' && <option value="current">موقعك الحالي</option>}
-            {location.source === 'geonames' && <option value={location.id}>{location.label}</option>}
-            {CITIES.map((city) => <option key={city.id} value={city.id}>{city.label}</option>)}
-          </select>
-        </label>
-        <label className="settings-field">
-          <span>طريقة الحساب</span>
-          <select value={methodId} onChange={(event) => setMethodId(Number(event.target.value))}>
-            {METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}
-          </select>
-        </label>
-        <div className="settings-row">
-          <div><strong>الحساب المحلي دائمًا دون اتصال</strong><small>اعتماد الحساب الرياضي الفوري للمواقيت والتقويم</small></div>
-          <button type="button" role="switch" aria-checked={settings.autoCalculateOffline} aria-label="الحساب المحلي دائمًا دون اتصال" className={`switch-pill ${settings.autoCalculateOffline ? 'on' : ''}`}
-            onClick={() => updateSettings({ autoCalculateOffline: !settings.autoCalculateOffline })}>
-            {settings.autoCalculateOffline ? 'مُفعّل' : 'تلقائي'}
-          </button>
-        </div>
-        <button type="button" className="button button-secondary" onClick={() => locate()} disabled={locationBusy}>
-          <LocateFixed size={16}/> {locationBusy ? 'جارٍ تحديد الموقع...' : 'تحديث موقعي عبر GPS'}
-        </button>
-        <CitySearch/>
-      </section>
-
-      {/* 5. Offline Downloads Manager */}
-      <section className="settings-card surface settings-card-wide" aria-labelledby="set-offline">
-        <div className="settings-card-head">
-          <span className="settings-card-icon"><Download size={19}/></span>
-          <div><h2 id="set-offline">التنزيلات والعمل دون إنترنت</h2><p>إدارة حزمة المصحف والتلاوات الصوتية للعمل أوفلاين</p></div>
-        </div>
-        <div className="offline-capabilities">
-          <span><CheckCircle2 size={15}/> الأذكار والتسبيح</span>
-          <span><CheckCircle2 size={15}/> التفسير الميسّر</span>
-          <span><CheckCircle2 size={15}/> مواقيت الصلاة والقبلة</span>
-          <span><CheckCircle2 size={15}/> التقويم الهجري والمدن</span>
-          <span><Globe size={15}/> مكتبة الحديث (أونلاين)</span>
-        </div>
-        <div className="offline-package-box">
-          <div>
-            <strong>حزمة المصحف الشريف (٦٠٤ صفحة)</strong>
-            <small>{mushafOffline ? 'محمّلة ومتاحة للعمل دون إنترنت' : 'تعمل بالإنترنت حاليًا — يمكنك تنزيلها للعمل أوفلاين'}</small>
-          </div>
-          <div className="offline-package-actions">
-            {mushafDownloadProgress !== null ? (
-              <span className="download-progress-pill">جارٍ التحميل {toArabic(mushafDownloadProgress)}٪</span>
-            ) : mushafOffline ? (
-              <button type="button" className="button button-secondary" onClick={deleteMushafOffline}><Trash2 size={16}/> حذف النسخة</button>
-            ) : (
-              <button type="button" className="button button-primary" disabled={!online} onClick={downloadMushaf}><Download size={16}/> تحميل المصحف أوفلاين</button>
-            )}
-          </div>
-        </div>
-        <div className="offline-audio-section">
-          <div className="offline-audio-head">
+      <div className="settings-grid">
+        {/* 1. Prayer & Location */}
+        <section className="settings-card surface" aria-labelledby="settings-prayer">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><MapPin size={17} /></span>
             <div>
-              <strong>التلاوات المحمّلة ({toArabic(offlineEntries.length)})</strong>
-              <small>الحجم الإجمالي: {formatBytesArabic(totalAudioBytes)}</small>
+              <h2 id="settings-prayer">المواقيت والموقع</h2>
+            </div>
+          </div>
+
+          <label className="settings-field">
+            المدينة
+            <select value={location.id} onChange={(e) => {
+              const city = CITIES.find((c) => c.id === e.target.value);
+              if (city) setLocation(city);
+            }}>
+              {location.id === 'current' && <option value="current">موقعك الحالي</option>}
+              {location.source === 'geonames' && <option value={location.id}>{location.label}</option>}
+              {CITIES.map((city) => <option key={city.id} value={city.id}>{city.label}</option>)}
+            </select>
+          </label>
+
+          <label className="settings-field">
+            طريقة الحساب
+            <select value={methodId} onChange={(e) => setMethodId(Number(e.target.value))}>
+              {METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>
+
+          <div className="settings-row">
+            <div>
+              <strong>الحساب الفلكي المحلي أوفلاين</strong>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="الحساب المحلي دائمًا دون اتصال"
+              aria-checked={settings.autoCalculateOffline}
+              className={`switch-pill ${settings.autoCalculateOffline ? 'on' : ''}`}
+              onClick={() => updateSettings({ autoCalculateOffline: !settings.autoCalculateOffline })}
+            >
+              {settings.autoCalculateOffline ? 'مفعّل' : 'متوقف'}
+            </button>
+          </div>
+
+          <button type="button" className="button button-secondary button-compact" onClick={() => locate()} disabled={locationBusy}>
+            <LocateFixed size={15} /> {locationBusy ? 'جارٍ التحديد...' : 'تحديث موقعي الحالي'}
+          </button>
+        </section>
+
+        {/* 2. Adhan & Prayer Notifications */}
+        <section className="settings-card surface" aria-labelledby="settings-adhan">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><Bell size={17} /></span>
+            <div>
+              <h2 id="settings-adhan">الأذان وتنبيهات الصلاة</h2>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>تفعيل الإشعارات</strong>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="تفعيل الإشعارات"
+              aria-checked={settings.notificationsEnabled}
+              className={`switch-pill ${settings.notificationsEnabled ? 'on' : ''}`}
+              onClick={async () => {
+                if (!settings.notificationsEnabled) {
+                  await requestPermissionsFlow({ askLocation: false });
+                } else {
+                  updateSettings({ notificationsEnabled: false });
+                }
+              }}
+            >
+              {settings.notificationsEnabled ? 'مفعّل' : 'متوقف'}
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>تشغيل صوت الأذان</strong>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="تشغيل صوت الأذان"
+              aria-checked={settings.adhanAudioEnabled}
+              className={`switch-pill ${settings.adhanAudioEnabled ? 'on' : ''}`}
+              onClick={() => updateSettings({ adhanAudioEnabled: !settings.adhanAudioEnabled })}
+            >
+              {settings.adhanAudioEnabled ? 'مفعّل' : 'صامت'}
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>مستوى صوت الأذان</strong>
+            </div>
+            <div className="settings-range-wrap">
+              <input
+                type="range"
+                aria-label="مستوى صوت الأذان"
+                min="0.1"
+                max="1"
+                step="0.1"
+                value={settings.adhanVolume}
+                onChange={(e) => updateSettings({ adhanVolume: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <label className="settings-field">
+            موعد التنبيه
+            <select
+              value={settings.prayerReminderOffset}
+              onChange={(e) => updateSettings({ prayerReminderOffset: Number(e.target.value) })}
+            >
+              <option value={0}>عند دخول الوقت</option>
+              <option value={5}>قبل الأذان بـ ٥ دقائق</option>
+              <option value={10}>قبل الأذان بـ ١٠ دقائق</option>
+              <option value={15}>قبل الأذان بـ ١٥ دقيقة</option>
+            </select>
+          </label>
+
+          <div className="settings-prayer-toggles" role="group" aria-label="تنبيهات الصلوات">
+            {PRAYERS.map((prayer) => {
+              const active = Boolean(settings.prayerAlerts?.[prayer.key]);
+              return (
+                <button
+                  key={prayer.key}
+                  type="button"
+                  aria-pressed={active}
+                  className={`chip-toggle ${active ? 'active' : ''}`}
+                  onClick={() => togglePrayerAlert(prayer.key)}
+                >
+                  {prayer.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="settings-actions-inline">
+            <button
+              type="button"
+              className="button button-primary button-compact"
+              onClick={() => adhanPlaying ? stopAdhan() : previewAdhan({ fullscreen: true })}
+            >
+              {adhanPlaying ? <><Square size={14} /> إيقاف الأذان</> : <><Play size={14} /> تجربة شاشة وصوت الأذان</>}
+            </button>
+          </div>
+        </section>
+
+        {/* 3. Periodic Spoken Dhikr Reminders */}
+        <section className="settings-card surface" aria-labelledby="settings-periodic-dhikr">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><Volume2 size={17} /></span>
+            <div>
+              <h2 id="settings-periodic-dhikr">التذكير الدوري بالذكر بالصوت</h2>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>تذكير تلقائي بالذكر</strong>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="تفعيل التذكير الدوري بالذكر"
+              aria-checked={settings.periodicDhikrEnabled}
+              className={`switch-pill ${settings.periodicDhikrEnabled ? 'on' : ''}`}
+              onClick={() => updateSettings({ periodicDhikrEnabled: !settings.periodicDhikrEnabled })}
+            >
+              {settings.periodicDhikrEnabled ? 'مفعّل' : 'متوقف'}
+            </button>
+          </div>
+
+          <label className="settings-field">
+            التكرار كل
+            <select
+              value={settings.periodicDhikrInterval}
+              onChange={(e) => updateSettings({ periodicDhikrInterval: Number(e.target.value) })}
+            >
+              {DHIKR_INTERVAL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="settings-field">
+            الذكر المختار
+            <select
+              value={settings.periodicDhikrPhrase}
+              onChange={(e) => updateSettings({ periodicDhikrPhrase: e.target.value })}
+            >
+              <option value="rotate">متنوّع (صلاة على النبي، استغفار، تسبيح...)</option>
+              {DHIKR_REMINDER_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="settings-row">
+            <div>
+              <strong>نطق الذكر بالصوت</strong>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="نطق الذكر الدوري بالصوت"
+              aria-checked={settings.periodicDhikrSound}
+              className={`switch-pill ${settings.periodicDhikrSound ? 'on' : ''}`}
+              onClick={() => updateSettings({ periodicDhikrSound: !settings.periodicDhikrSound })}
+            >
+              {settings.periodicDhikrSound ? 'مفعّل' : 'صامت'}
+            </button>
+          </div>
+
+          <div className="settings-actions-inline">
+            <button
+              type="button"
+              className="button button-secondary button-compact"
+              onClick={() => previewPeriodicDhikr()}
+            >
+              <Play size={14} /> تجربة صوت الذكر
+            </button>
+          </div>
+        </section>
+
+        {/* 4. Daily Adhkar Reminders */}
+        <section className="settings-card surface" aria-labelledby="settings-adhkar">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><Sparkles size={17} /></span>
+            <div>
+              <h2 id="settings-adhkar">مواعيد الأذكار اليومية</h2>
+            </div>
+          </div>
+
+          <div className="adhkar-schedule-list">
+            {ADHKAR_SCHEDULES.map((item) => {
+              const cfg = settings.adhkarReminders?.[item.key] || { enabled: false, time: '06:00' };
+              return (
+                <div key={item.key} className="adhkar-schedule-item">
+                  <strong>{item.label}</strong>
+                  <div className="adhkar-schedule-controls">
+                    <input
+                      type="time"
+                      aria-label={`وقت ${item.label}`}
+                      value={cfg.time}
+                      onChange={(e) => updateAdhkarReminder(item.key, { time: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label={`تفعيل ${item.label}`}
+                      aria-checked={cfg.enabled}
+                      className={`switch-pill ${cfg.enabled ? 'on' : ''}`}
+                      onClick={() => updateAdhkarReminder(item.key, { enabled: !cfg.enabled })}
+                    >
+                      {cfg.enabled ? 'مفعّل' : 'متوقف'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 5. Reading & Appearance */}
+        <section className="settings-card surface" aria-labelledby="settings-reading">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><BookOpen size={17} /></span>
+            <div>
+              <h2 id="settings-reading">القراءة والمظهر</h2>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>مظهر التطبيق</strong>
+            </div>
+            <div className="settings-actions-inline">
+              <button
+                type="button"
+                aria-pressed={theme === 'dark'}
+                className={`chip-toggle ${theme === 'dark' ? 'active' : ''}`}
+                onClick={() => setTheme('dark')}
+              >
+                <Moon size={13} /> داكن
+              </button>
+              <button
+                type="button"
+                aria-pressed={theme === 'light'}
+                className={`chip-toggle ${theme === 'light' ? 'active' : ''}`}
+                onClick={() => setTheme('light')}
+              >
+                <Sun size={13} /> نهاري
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>حجم خط القراءة ({toArabic(settings.quranFontSize)})</strong>
+            </div>
+            <div className="settings-range-wrap">
+              <input
+                type="range"
+                aria-label="حجم خط القرآن"
+                min="24"
+                max="46"
+                step="2"
+                value={settings.quranFontSize}
+                onChange={(e) => updateSettings({ quranFontSize: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <label className="settings-field">
+            التفسير الافتراضي
+            <select
+              value={settings.defaultTafsir}
+              onChange={(e) => updateSettings({ defaultTafsir: e.target.value })}
+            >
+              {TAFSIR_EDITIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="settings-field">
+            الترجمة الافتراضية
+            <select
+              value={settings.defaultTranslation}
+              onChange={(e) => updateSettings({ defaultTranslation: e.target.value })}
+            >
+              <option value="">بدون ترجمة</option>
+              {TRANSLATION_EDITIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+        </section>
+
+        {/* 6. Offline Downloads */}
+        <section className="settings-card surface" aria-labelledby="settings-offline">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><Download size={17} /></span>
+            <div>
+              <h2 id="settings-offline">التحميل والعمل دون إنترنت</h2>
+            </div>
+          </div>
+
+          <div className="offline-package-box">
+            <div>
+              <strong>المصحف الشريف</strong>
+              <small>{mushafOffline ? 'محمّل وجاهز أوفلاين' : 'متاح للتحميل'}</small>
             </div>
             <div className="offline-package-actions">
-              <Link to="/listen" className="button button-secondary"><Headphones size={16}/> تصفّح القرّاء</Link>
-              {offlineEntries.length > 0 && (
-                <button type="button" className="button button-secondary" onClick={clearOfflineAudio}><Trash2 size={16}/> حذف الكل</button>
+              {mushafDownloadProgress !== null ? (
+                <span className="download-progress-pill">{toArabic(mushafDownloadProgress)}٪</span>
+              ) : mushafOffline ? (
+                <>
+                  <span className="offline-pill is-saved"><Check size={13} /> جاهز</span>
+                  <button type="button" aria-label="حذف نسخة المصحف" className="button button-secondary button-compact" onClick={deleteMushafOffline}>
+                    <Trash2 size={14} /> حذف
+                  </button>
+                </>
+              ) : (
+                <button type="button" aria-label="تحميل المصحف أوفلاين" className="button button-primary button-compact" disabled={!online} onClick={downloadMushaf}>
+                  <Download size={14} /> تحميل المصحف
+                </button>
               )}
             </div>
           </div>
-          {offlineEntries.length > 0 ? (
-            <ul className="offline-audio-list">
-              {offlineEntries.map((item) => (
-                <li key={item.key}>
-                  <div><strong>{item.title}</strong><small>{item.subtitle} · {formatBytesArabic(item.size)}</small></div>
-                  <button type="button" aria-label={`حذف ${item.title}`} onClick={() => removeOfflineAudioItem(item.key)}><Trash2 size={15}/></button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="offline-empty-note">لا توجد تلاوات محمّلة بعد. افتح صفحة «استمع للقرآن» لتحميل السور المفضلة.</p>
-          )}
-        </div>
-      </section>
 
-      {/* 6. Permissions */}
-      <section className="settings-card surface settings-card-wide" aria-labelledby="set-permissions">
-        <div className="settings-card-head">
-          <span className="settings-card-icon"><ShieldCheck size={19}/></span>
-          <div><h2 id="set-permissions">الأذونات</h2><p>تمنحك تجربة تنبيهات ومواقيت أدق</p></div>
-        </div>
-        <div className="permissions-list">
-          <div className="permission-item">
-            <div><strong>إذن الإشعارات</strong><small>الحالة: {PERMISSION_LABELS[permissions.notifications] || permissions.notifications}</small></div>
-            <button type="button" className="button button-secondary" onClick={() => requestPermissionsFlow({ askLocation: false })}>
-              <Bell size={16}/> طلب إذن الإشعارات
-            </button>
+          <div className="offline-package-box">
+            <div>
+              <strong>التفسير الميسّر والمدن</strong>
+              <small>{tafsirOffline ? 'محمّل وجاهز أوفلاين' : 'متاح للتحميل'}</small>
+            </div>
+            <div className="offline-package-actions">
+              {tafsirDownloadProgress !== null ? (
+                <span className="download-progress-pill">{toArabic(tafsirDownloadProgress)}٪</span>
+              ) : tafsirOffline ? (
+                <>
+                  <span className="offline-pill is-saved"><Check size={13} /> جاهز</span>
+                  <button type="button" aria-label="حذف نسخة التفسير" className="button button-secondary button-compact" onClick={deleteTafsirOffline}>
+                    <Trash2 size={14} /> حذف
+                  </button>
+                </>
+              ) : (
+                <button type="button" aria-label="تحميل التفسير أوفلاين" className="button button-primary button-compact" disabled={!online} onClick={downloadTafsir}>
+                  <Download size={14} /> تحميل التفسير
+                </button>
+              )}
+            </div>
           </div>
-          <div className="permission-item">
-            <div><strong>إذن الموقع الجغرافي</strong><small>الحالة: {PERMISSION_LABELS[permissions.location] || permissions.location}</small></div>
-            <button type="button" className="button button-secondary" onClick={() => locate()}>
-              <LocateFixed size={16}/> طلب إذن الموقع
-            </button>
-          </div>
-        </div>
-      </section>
 
-      <div className="settings-card-wide" id="install-app">
-        <InstallAppCard variant="settings" showPageLink/>
+          <div className="offline-audio-section">
+            <div className="offline-audio-head">
+              <strong>التلاوات المحفوظة ({toArabic(savedAudioEntries.length)})</strong>
+              {savedAudioEntries.length > 0 && (
+                <button type="button" className="text-button" onClick={clearOfflineAudio}>حذف الكل</button>
+              )}
+            </div>
+            {savedAudioEntries.length > 0 && (
+              <ul className="offline-audio-list">
+                {savedAudioEntries.map((item) => (
+                  <li key={item.key}>
+                    <div>
+                      <strong>{item.title}</strong>
+                      <small>{item.subtitle} · {formatBytesArabic(item.size)}</small>
+                    </div>
+                    <button type="button" onClick={() => removeOfflineAudioItem(item.key)} aria-label={`حذف ${item.title}`}>
+                      <Trash2 size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* 7. Permissions */}
+        <section className="settings-card settings-card-wide surface" aria-labelledby="settings-permissions">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><ShieldCheck size={17} /></span>
+            <div>
+              <h2 id="settings-permissions">الأذونات</h2>
+            </div>
+          </div>
+
+          <div className="permissions-list">
+            <div className="permission-item">
+              <div>
+                <strong>الإشعارات</strong>
+                <small>{permissionLabel(permissions.notifications)}</small>
+              </div>
+              <button type="button" className="button button-secondary button-compact" onClick={() => requestPermissionsFlow({ askLocation: false })}>
+                تفعيل
+              </button>
+            </div>
+            <div className="permission-item">
+              <div>
+                <strong>الموقع</strong>
+                <small>{permissionLabel(permissions.location)}</small>
+              </div>
+              <button type="button" className="button button-secondary button-compact" onClick={() => locate()} disabled={locationBusy}>
+                تحديث
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. App Install */}
+        <div id="install-app" className="settings-card-wide">
+          <InstallAppCard compact />
+        </div>
       </div>
     </div>
-  </div>;
+  );
 }

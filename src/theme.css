@@ -197,7 +197,7 @@ html[data-theme='dark'] .monthly-table-scroll .monthly-today { color: #f4e7d2; b
 /* Secondary labels and uncommon states need their own colors too. Leaving the
    old blue/gray on charcoal makes small text disappear, even when the main
    card looks correct. */
-html[data-theme='dark'] :is(.prayer-card-foot, .list-caption > span, .reader-toolbar > div, .reader-learning-options label, .practice-fields label, .tafsir-select, .dhikr-progress span, .dhikr-progress button, .dhikr-card-head, .dhikr-card-foot > span, .playing-info small, .playing-info div > span, .audio-progress, .location-settings label, .location-settings .city-search > label, .schedule-source, .schedule-foot, .schedule-foot > span:first-child, .compass-card-heading, .bearing-number span, .qibla-location a, .tasbih-goal, .tasbih-save-note, .practice-live span, .practice-live small, .calendar-week span, .calendar-legend, .library-book-number, .library-book-copy > span, .library-book-copy em, .footer-bottom b, .mini-time) { color: var(--night-muted); }
+html[data-theme='dark'] :is(.prayer-card-foot, .list-caption > span, .reader-toolbar > div, .reader-learning-options label, .practice-fields label, .tafsir-select, .dhikr-progress span, .dhikr-progress button, .dhikr-card-head, .dhikr-card-foot > span, .playing-info small, .playing-info div > span, .audio-progress, .location-settings label, .location-settings .city-search > label, .city-search-status, .city-search > small, .schedule-source, .schedule-foot, .schedule-foot > span:first-child, .compass-card-heading, .bearing-number span, .qibla-location a, .tasbih-goal, .tasbih-save-note, .practice-live span, .practice-live small, .calendar-week span, .calendar-legend, .library-book-number, .library-book-copy > span, .library-book-copy em, .footer-bottom b, .mini-time) { color: var(--night-muted); }
 html[data-theme='dark'] :is(.prayer-card-foot b, .reader-pagination a, .practice-source a, .practice-verse > div, .schedule-heading > div > span, .schedule-foot b, .compass-card-heading b, .compass-cardinal, .compass-cardinal.north, .qibla-location a, .qibla-promo-link, .tasbih-main-top span, .tasbih-goal b, .tafsir-panel > div, .tafsir-panel > div span, .inline-link) { color: var(--night-accent); }
 html[data-theme='dark'] :is(.footer-signature b, .footer-bottom .footer-dot, .compass-card-heading svg) { color: #d4a084; }
 html[data-theme='dark'] .count-button b { color: #f3e8d7; background: #272522; }
@@ -242,6 +242,21 @@ html[data-theme='light'] .mushaf-popover-tafsir { background: #f2ece0; border-co
 html[data-theme='light'] .mushaf-tafsir-select-row label { color: #4a4238; }
 html[data-theme='light'] .mushaf-tafsir-select-row select { color: #211f1b; background: #fffdf7; border-color: #c9beac; }
 html[data-theme='light'] .mushaf-tafsir-text, html[data-theme='light'] .mushaf-tafsir-status { color: #2a251f; }
+
+/* Dark mode overrides for Sections hub & Compact Footer */
+html[data-theme='dark'] .sections-toolbar { background: var(--night-surface); border-color: var(--night-line); }
+html[data-theme='dark'] .sections-head-line h1 { color: var(--night-text); }
+html[data-theme='dark'] .sections-head-line span { color: var(--night-muted); }
+html[data-theme='dark'] .section-tile { color: var(--night-text); background: var(--night-surface); border-color: var(--night-line); }
+html[data-theme='dark'] .section-tile-scrim { background: linear-gradient(155deg, rgba(32, 32, 35, .82), rgba(24, 24, 27, .92)); }
+html[data-theme='dark'] .section-tile:hover { border-color: #9e8a6b; background: #29292c; }
+html[data-theme='dark'] .section-tile-icon { color: #e9cc9e; background: #3b352e; border-color: #685d50; }
+html[data-theme='dark'] .section-tile-title { color: var(--night-text); }
+html[data-theme='dark'] .footer.footer-compact { color: var(--night-muted); }
+html[data-theme='dark'] .footer-compact-row { border-top-color: #3f3d41; }
+html[data-theme='dark'] .footer-compact-meta b { color: var(--night-text); }
+html[data-theme='dark'] .footer-compact-links a { color: var(--night-accent); }
+html[data-theme='dark'] .footer .footer-social { color: #e9cc9e; background: #29292c; border-color: #514d4b; }
 
 /* Dock and footer retain readable contrast instead of bright paper surfaces. */
 html[data-theme='dark'] .bottom-nav { background: rgba(37,36,38,.88); border-color: #77716a; box-shadow: 0 16px 36px rgba(0,0,0,.35); }
