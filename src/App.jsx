@@ -21,6 +21,12 @@ const Favorites = lazy(() => import('./pages/Favorites'));
 const Memorize = lazy(() => import('./pages/Memorize'));
 const CalendarPage = lazy(() => import('./pages/Calendar'));
 const Library = lazy(() => import('./pages/Library'));
+const Khatmah = lazy(() => import('./pages/Khatmah'));
+const Tracker = lazy(() => import('./pages/Tracker'));
+const AsmaAlHusna = lazy(() => import('./pages/AsmaAlHusna'));
+const DuasRuqyah = lazy(() => import('./pages/DuasRuqyah'));
+const ZakatCalculator = lazy(() => import('./pages/ZakatCalculator'));
+const Mosques = lazy(() => import('./pages/Mosques'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Account = lazy(() => import('./pages/Account'));
 const Install = lazy(() => import('./pages/Install'));
@@ -94,6 +100,12 @@ export default function App() {
           <Route path="memorize" element={<Memorize/>}/>
           <Route path="calendar" element={<CalendarPage/>}/>
           <Route path="library" element={<Library/>}/>
+          <Route path="khatmah" element={<Khatmah/>}/>
+          <Route path="tracker" element={<Tracker/>}/>
+          <Route path="asma" element={<AsmaAlHusna/>}/>
+          <Route path="duas" element={<DuasRuqyah/>}/>
+          <Route path="zakat" element={<ZakatCalculator/>}/>
+          <Route path="mosques" element={<Mosques/>}/>
           <Route path="settings" element={<Settings/>}/>
           <Route path="account" element={<Account/>}/>
           <Route path="install" element={<Install/>}/>

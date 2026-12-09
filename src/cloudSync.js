@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import {
-  normalizeDhikrProgress, normalizeFavorites, normalizeLastRead,
-  normalizePrayerMethod, normalizeTasbih,
+  normalizeDhikrProgress, normalizeFavorites, normalizeKhatmah, normalizeLastRead,
+  normalizePrayerMethod, normalizeTasbih, normalizeTracker,
 } from './persistedState';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
 import { validStoredCity } from './cities';
@@ -61,18 +61,67 @@ export function mergeDhikrProgress(localValue, remoteValue, today = localDayKey(
   return { date: today, values: merged };
 }
 
+export function mergeTracker(localValue, remoteValue) {
+  const local = normalizeTracker(localValue);
+  const remote = normalizeTracker(remoteValue);
+  const days = { ...remote.days };
+  for (const [dayKey, entry] of Object.entries(local.days)) {
+    if (!days[dayKey]) {
+      days[dayKey] = entry;
+      continue;
+    }
+    const rEntry = days[dayKey];
+    const prayers = {};
+    for (const p of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+      prayers[p] = entry.prayers?.[p] || rEntry.prayers?.[p] || '';
+    }
+    days[dayKey] = {
+      prayers,
+      sunan: Boolean(entry.sunan || rEntry.sunan),
+      duha: Boolean(entry.duha || rEntry.duha),
+      witr: Boolean(entry.witr || rEntry.witr),
+      morningAdhkar: Boolean(entry.morningAdhkar || rEntry.morningAdhkar),
+      eveningAdhkar: Boolean(entry.eveningAdhkar || rEntry.eveningAdhkar),
+      quranWird: Boolean(entry.quranWird || rEntry.quranWird),
+    };
+  }
+  return { days };
+}
+
+export function mergeKhatmah(localValue, remoteValue) {
+  const local = normalizeKhatmah(localValue);
+  const remote = normalizeKhatmah(remoteValue);
+  if (!remote.active && local.active) return local;
+  if (!local.active && remote.active) return remote;
+  const completedDays = { ...remote.completedDays };
+  for (const [dayKey, val] of Object.entries(local.completedDays || {})) {
+    completedDays[dayKey] = Math.max(completedDays[dayKey] || 0, val);
+  }
+  return {
+    ...remote,
+    currentPage: Math.max(local.currentPage || 1, remote.currentPage || 1),
+    completedDays,
+  };
+}
+
 export function mergeUserState({ local, remote, chapters, categories, today = localDayKey() }) {
   const r = remote && typeof remote === 'object' ? remote : {};
+  const remoteSettingsRaw = r.settings && typeof r.settings === 'object' ? { ...r.settings } : {};
+  const remoteExtras = remoteSettingsRaw._extras || {};
+  delete remoteSettingsRaw._extras;
+
   const favorites = mergeFavorites(local.favorites, r.favorites, chapters, categories);
   const remoteLastRead = normalizeLastRead(r.last_read, chapters);
   const localLastRead = normalizeLastRead(local.lastRead, chapters);
   const lastRead = remoteLastRead || localLastRead;
   const tasbih = mergeTasbih(local.tasbih, r.tasbih);
   const dhikrProgress = mergeDhikrProgress(local.dhikrProgress, r.dhikr_progress, today);
+  const tracker = mergeTracker(local.tracker, remoteExtras.tracker);
+  const khatmah = mergeKhatmah(local.khatmah, remoteExtras.khatmah);
   const settings = normalizeSettings({
     ...DEFAULT_SETTINGS,
     ...(local.settings || {}),
-    ...(r.settings && typeof r.settings === 'object' ? r.settings : {}),
+    ...remoteSettingsRaw,
   });
   let location = local.location;
   if (r.prayer_city && typeof r.prayer_city === 'object') {
@@ -84,7 +133,7 @@ export function mergeUserState({ local, remote, chapters, categories, today = lo
     ? normalizePrayerMethod(r.prayer_method, METHODS, local.methodId)
     : local.methodId;
   const theme = r.theme === 'light' || r.theme === 'dark' ? r.theme : local.theme;
-  return { favorites, lastRead, tasbih, dhikrProgress, settings, location, methodId, theme };
+  return { favorites, lastRead, tasbih, dhikrProgress, tracker, khatmah, settings, location, methodId, theme };
 }
 
 export async function fetchCloudSnapshot(userId) {
@@ -100,13 +149,20 @@ export async function fetchCloudSnapshot(userId) {
 export async function pushCloudSnapshot(userId, snapshot) {
   if (!userId) return null;
   const cityToSave = snapshot.location && snapshot.location.id !== 'current' ? snapshot.location : null;
+  const settingsPayload = {
+    ...(snapshot.settings || {}),
+    _extras: {
+      tracker: snapshot.tracker || { days: {} },
+      khatmah: snapshot.khatmah || {},
+    },
+  };
   const payload = {
     user_id: userId,
     favorites: snapshot.favorites || [],
     last_read: snapshot.lastRead || null,
     tasbih: snapshot.tasbih || {},
     dhikr_progress: snapshot.dhikrProgress || {},
-    settings: snapshot.settings || {},
+    settings: settingsPayload,
     ...(cityToSave ? { prayer_city: cityToSave } : {}),
     prayer_method: Number(snapshot.methodId) || 5,
     theme: snapshot.theme === 'light' ? 'light' : 'dark',

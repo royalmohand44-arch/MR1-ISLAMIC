@@ -24,7 +24,8 @@ export function PrayerPage() {
     </section>
     <div className="prayer-note"><Sparkles size={18}/><p>المواقيت تقديرية وقد تختلف دقائق عن المساجد المحلية. يُفضّل الرجوع إلى تقويم بلدك، والتاريخ الهجري المعروض تقريبي وقد يختلف بحسب الرؤية.</p></div>
     <div className="prayer-promo-grid"><Link to="/calendar" className="qibla-promo surface"><span><CalendarDays size={22}/></span><div><strong>خطّط لشهرك</strong><small>التقويم الهجري ومواقيت الشهر كاملة</small></div><span className="qibla-promo-link">افتح التقويم ←</span></Link>
-    <Link to="/qibla" className="qibla-promo surface"><span><Compass size={22}/></span><div><strong>هل تريد معرفة اتجاه القبلة؟</strong><small>اعرف اتجاه القبلة من موقعك بخطوة واحدة</small></div><span className="qibla-promo-link">اكتشف الآن ←</span></Link></div>
+    <Link to="/qibla" className="qibla-promo surface"><span><Compass size={22}/></span><div><strong>هل تريد معرفة اتجاه القبلة؟</strong><small>اعرف اتجاه القبلة من موقعك بخطوة واحدة</small></div><span className="qibla-promo-link">اكتشف الآن ←</span></Link>
+    <Link to="/mosques" className="qibla-promo surface"><span><MapPin size={22}/></span><div><strong>أقرب المساجد حولك</strong><small>استعرض المساجد القريبة من موقعك ومسافاتها</small></div><span className="qibla-promo-link">ابحث الآن ←</span></Link></div>
   </div>;
 }
 

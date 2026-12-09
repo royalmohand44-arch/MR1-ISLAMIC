@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Download, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS, readEditionPreference } from '../editions';
-import { getLocalTafsirAyah } from '../tafsirLocal';
+import { getLocalAsbabNuzul, getLocalTafsirAyah } from '../tafsirLocal';
 import { useApp } from '../store';
 import { normalizeArabic, toArabic } from '../lib';
 import { mushafPageForVerse, mushafSurahLink } from '../mushaf';
@@ -83,7 +83,10 @@ export function QuranHome() {
       </div>
       <div className="quran-intro-stats"><div><strong>١١٤</strong><span>سورة كريمة</span></div><i/><div><strong>٦٢٣٦</strong><span>آية مباركة</span></div></div>
     </div>
-    <Link className="quran-practice-promo surface" to="/memorize"><span><Repeat2 size={21}/></span><div><strong>مساحة الحفظ والمراجعة</strong><small>حدّد الآيات، واختر قارئك، وكرّرها كما تحب</small></div><ChevronLeft size={18}/></Link>
+    <div className="quran-practice-row">
+      <Link className="quran-practice-promo surface" to="/memorize"><span><Repeat2 size={21}/></span><div><strong>مساحة الحفظ والمراجعة</strong><small>حدّد الآيات، واختر قارئك، وكرّرها كما تحب</small></div><ChevronLeft size={18}/></Link>
+      <Link className="quran-practice-promo surface" to="/khatmah"><span><BookOpenCheck size={21}/></span><div><strong>خطة الختمة والورد اليومي</strong><small>حدّد مدة ختمتك وتابع صفحاتك اليومية</small></div><ChevronLeft size={18}/></Link>
+    </div>
     <div className="content-toolbar">
       <div className="segmented-control" role="tablist" aria-label="طريقة البحث في القرآن">{quranTabs.map((item, index) => <button type="button" key={item.id} id={`quran-tab-${item.id}`} className={tab === item.id ? 'selected' : ''} role="tab" aria-selected={tab === item.id} aria-controls="quran-tabpanel" tabIndex={tab === item.id ? 0 : -1} onClick={() => chooseTab(item.id)} onKeyDown={(event) => handleTabKey(event, index)}>{item.label}</button>)}</div>
       <label className="field-search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'surahs' ? 'ابحث عن سورة بالاسم أو الرقم...' : tab === 'juzs' ? 'ابحث برقم الجزء أو اسم السورة...' : 'اكتب كلمة للبحث في الآيات...'} aria-label={tab === 'surahs' ? 'بحث عن سورة' : tab === 'juzs' ? 'بحث عن جزء' : 'بحث في الآيات'}/></label>
@@ -129,15 +132,25 @@ export function QuranReader() {
   const [tafsirEdition, setTafsirEdition] = useState(() => readEditionPreference('mr1-tafsir-edition', TAFSIR_EDITIONS, settings.defaultTafsir || 'ar.muyassar'));
   const [translationEdition, setTranslationEdition] = useState(() => readEditionPreference('mr1-translation-edition', TRANSLATION_EDITIONS, settings.defaultTranslation || ''));
   const [tafsirCache, setTafsirCache] = useState({});
+  const [asbabCache, setAsbabCache] = useState({});
   const [translationCache, setTranslationCache] = useState({});
   const [tafsirRetry, setTafsirRetry] = useState(0);
   const [translationRetry, setTranslationRetry] = useState(0);
   const tafsirKey = `${number}:${openTafsir}:${tafsirEdition}`;
+  const asbabKey = `${number}:${openTafsir}`;
   const translationKey = `${number}:${translationEdition}`;
   const tafsir = TAFSIR_EDITIONS.find((item) => item.id === tafsirEdition) || TAFSIR_EDITIONS[0];
   const translation = TRANSLATION_EDITIONS.find((item) => item.id === translationEdition);
 
   useEffect(() => { setOpenTafsir(null); }, [number]);
+  useEffect(() => {
+    if (!chapter || openTafsir === null || asbabCache[asbabKey] !== undefined) return undefined;
+    let active = true;
+    getLocalAsbabNuzul(number, openTafsir)
+      .then((text) => { if (active) setAsbabCache((old) => ({ ...old, [asbabKey]: text || '' })); })
+      .catch(() => { if (active) setAsbabCache((old) => ({ ...old, [asbabKey]: '' })); });
+    return () => { active = false; };
+  }, [chapter, number, openTafsir, asbabKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try { localStorage.setItem('mr1-tafsir-edition', tafsirEdition); } catch { /* storage unavailable */ }
   }, [tafsirEdition]);
@@ -254,7 +267,7 @@ export function QuranReader() {
         <div className="ayah-meta"><SurahNumber number={verse.verse}/><div className="ayah-actions"><button aria-label={`استماع للآية ${toArabic(verse.verse)}`} title="استماع للآية" onClick={() => isPlayingAyah ? toggleAudio() : playAyah(number, verse.verse)}>{isPlayingAyah ? <Pause size={16}/> : <Headphones size={16}/>}</button><button aria-label={`تفسير الآية ${toArabic(verse.verse)}`} aria-expanded={openTafsir === verse.verse} title="تفسير الآية" onClick={() => showTafsir(verse.verse)}><BookText size={17}/></button><Link to={`/memorize?surah=${number}&from=${verse.verse}&to=${verse.verse}`} aria-label={`تكرار الآية ${toArabic(verse.verse)}`} title="تكرار الآية"><Repeat2 size={17}/></Link><button aria-label={`نسخ الآية ${toArabic(verse.verse)}`} title="نسخ الآية" onClick={() => copyText(`${verse.text} ۝ ${toArabic(verse.verse)} — سورة ${chapter.name}`)}><Copy size={16}/></button><button className={marked ? 'marked' : ''} aria-label="حفظ موضع القراءة" title="حفظ موضع القراءة" onClick={() => { setLastRead({ surah: number, ayah: verse.verse }); notify('تم حفظ موضع قراءتك'); }}>{marked ? <Check size={17}/> : <BookOpenCheck size={17}/>}</button><FavoriteButton favorite={{ key: `ayah-${number}-${verse.verse}`, type: 'ayah', surah: number, ayah: verse.verse }}/></div></div>
         <p className="ayah-text quran-text" style={{ fontSize: `${fontSize}px` }}>{verse.text} <span className="ayah-end">﴿{toArabic(verse.verse)}﴾</span></p>
         {translation && translationCache[translationKey]?.status === 'success' && <p className="ayah-translation" lang={translation.lang} dir={translation.dir}>{translationCache[translationKey].verses[verse.verse - 1]}</p>}
-        {openTafsir === verse.verse && <div className="tafsir-panel"><div className="tafsir-heading"><BookText size={16}/><strong>{tafsir.label}</strong><span>{tafsir.id === 'ar.muyassar' ? 'محلي · يعمل بدون إنترنت' : tafsir.author}</span></div><label className="tafsir-select">اختر التفسير<select aria-label="اختر التفسير" value={tafsirEdition} onChange={(event) => { const val = event.target.value; setTafsirEdition(val); updateSettings({ defaultTafsir: val }); }}>{TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><div className="tafsir-body" aria-live="polite">{tafsirCache[tafsirKey]?.status === 'success' ? <p>{tafsirCache[tafsirKey].text}</p> : tafsirCache[tafsirKey]?.status === 'error' ? <p>تعذّر تحميل التفسير. تحقق من اتصالك بالإنترنت. <button onClick={() => setTafsirRetry((value) => value + 1)}>إعادة المحاولة</button></p> : <p>جارٍ تحميل التفسير...</p>}</div></div>}
+        {openTafsir === verse.verse && <div className="tafsir-panel"><div className="tafsir-heading"><BookText size={16}/><strong>{tafsir.label}</strong><span>{tafsir.id === 'ar.muyassar' ? 'محلي · يعمل بدون إنترنت' : tafsir.author}</span></div><label className="tafsir-select">اختر التفسير<select aria-label="اختر التفسير" value={tafsirEdition} onChange={(event) => { const val = event.target.value; setTafsirEdition(val); updateSettings({ defaultTafsir: val }); }}>{TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><div className="tafsir-body" aria-live="polite">{tafsirCache[tafsirKey]?.status === 'success' ? <p>{tafsirCache[tafsirKey].text}</p> : tafsirCache[tafsirKey]?.status === 'error' ? <p>تعذّر تحميل التفسير. تحقق من اتصالك بالإنترنت. <button onClick={() => setTafsirRetry((value) => value + 1)}>إعادة المحاولة</button></p> : <p>جارٍ تحميل التفسير...</p>}{asbabCache[asbabKey] && <p className="asbab-box"><strong>سبب النزول:</strong> {asbabCache[asbabKey]}</p>}</div></div>}
       </article>;
     })}</div>}
     <div className="reader-pagination"><span>{chapter.id > 1 && <Link to={`/quran/${chapter.id - 1}`}><ChevronRight size={16}/> السورة السابقة</Link>}</span><Link to="/quran">فهرس السور</Link><span>{chapter.id < 114 && <Link to={`/quran/${chapter.id + 1}`}>السورة التالية <ChevronLeft size={16}/></Link>}</span></div>

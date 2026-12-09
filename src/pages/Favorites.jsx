@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookOpen, ChevronLeft, Heart, Sparkles } from 'lucide-react';
+import { Bookmark, BookOpen, ChevronLeft, Heart, LibraryBig, Sparkles } from 'lucide-react';
 import { useApp } from '../store';
 import { displayDhikrText, toArabic } from '../lib';
 import { mushafSurahLink } from '../mushaf';
@@ -23,6 +23,14 @@ export default function Favorites() {
       const category = adhkar.find((item) => item.id === favorite.category);
       const item = category?.array.find((entry) => entry.id === favorite.item);
       return item && { title: category.category, subtitle: displayDhikrText(category.id, item), to: `/adhkar/${category.id}?item=${item.id}`, icon: Sparkles, verse: true };
+    }
+    if (favorite.type === 'hadith') {
+      return {
+        title: favorite.title || 'حديث شريف',
+        subtitle: favorite.book === 'riyad' ? 'مختارات رياض الصالحين' : 'الأربعون النووية',
+        to: '/library',
+        icon: LibraryBig,
+      };
     }
     return null;
   };

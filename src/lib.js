@@ -61,12 +61,41 @@ export function localDayKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function formatHijri(date, timeZone) {
+export function shiftDateForHijri(date, offsetDays = 0) {
+  const days = Number(offsetDays) || 0;
+  if (!days || !(date instanceof Date) || Number.isNaN(date.getTime())) return date;
+  return new Date(date.getTime() + days * 86400000);
+}
+
+export function formatHijri(date, timeZone, offsetDays = 0) {
   try {
-    return new Intl.DateTimeFormat('ar-EG-u-ca-islamic', { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+    return new Intl.DateTimeFormat('ar-EG-u-ca-islamic', { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(shiftDateForHijri(date, offsetDays));
   } catch {
     return '';
   }
+}
+
+export function addMinutesToClock(timeStr, deltaMinutes = 0) {
+  const clean = cleanTime(timeStr);
+  if (!clean) return null;
+  const [h, m] = clean.split(':').map(Number);
+  const total = ((h * 60 + m + (Number(deltaMinutes) || 0)) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function resolvedAdhkarSchedule(settings, timings) {
+  const base = settings?.adhkarReminders || {};
+  const sync = Boolean(settings?.adhkarSyncWithPrayer);
+  const morningBase = base.morning || { enabled: true, time: '06:00' };
+  const eveningBase = base.evening || { enabled: true, time: '17:00' };
+  const sleepBase = base.sleep || { enabled: true, time: '22:00' };
+  const morningTime = (sync && addMinutesToClock(timings?.Fajr, 15)) || morningBase.time;
+  const eveningTime = (sync && addMinutesToClock(timings?.Asr, 15)) || eveningBase.time;
+  return {
+    morning: { ...morningBase, time: morningTime, synced: sync && Boolean(timings?.Fajr) },
+    evening: { ...eveningBase, time: eveningTime, synced: sync && Boolean(timings?.Asr) },
+    sleep: { ...sleepBase, synced: false },
+  };
 }
 
 export function formatGregorian(date, timeZone) {
