@@ -10,6 +10,8 @@ export const ADHAN_VOICE_OPTIONS = [
   { id: 'silent', label: 'إشعار وشاشة فقط (صامت)', file: '', raw: '' },
 ];
 
+export const PLAYBACK_SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+
 export const DEFAULT_SETTINGS = Object.freeze({
   notificationsEnabled: false,
   adhanAudioEnabled: true,
@@ -40,8 +42,15 @@ export const DEFAULT_SETTINGS = Object.freeze({
   autoCalculateOffline: false,
   quranFontSize: 30,
   mushafFontScale: 1,
+  quranLineSpacing: 'normal',
   defaultTafsir: 'ar.muyassar',
   defaultTranslation: '',
+  recitationSpeed: 1,
+  recitationVolume: 1,
+  khatmahReminderEnabled: false,
+  khatmahReminderTime: '20:00',
+  fridayReminderEnabled: false,
+  guideSeen: false,
   onboardingDone: false,
 });
 
@@ -52,6 +61,8 @@ const VALID_HIJRI_OFFSETS = new Set([-2, -1, 0, 1, 2]);
 const VALID_ADHAN_VOICES = new Set(ADHAN_VOICE_OPTIONS.map((v) => v.id));
 const VALID_DHIKR_INTERVALS = new Set([15, 30, 60, 120]);
 const VALID_DHIKR_PHRASES = new Set(['rotate', 'salawat', 'istighfar', 'tasbih', 'hawqala', 'tahlil']);
+const VALID_SPEEDS = new Set(PLAYBACK_SPEED_OPTIONS);
+const VALID_SPACINGS = new Set(['compact', 'normal', 'relaxed']);
 
 export function validClockTime(value, fallback) {
   const match = String(value || '').trim().match(/^(\d{2}):(\d{2})$/);
@@ -90,6 +101,9 @@ export function normalizeSettings(raw) {
   const volume = Number(raw.adhanVolume);
   const periodicInterval = Number(raw.periodicDhikrInterval);
   const periodicVolume = Number(raw.periodicDhikrVolume);
+  const recitationSpeed = Number(raw.recitationSpeed);
+  const recitationVolume = Number(raw.recitationVolume);
+
   return {
     notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : DEFAULT_SETTINGS.notificationsEnabled,
     adhanAudioEnabled: typeof raw.adhanAudioEnabled === 'boolean' ? raw.adhanAudioEnabled : DEFAULT_SETTINGS.adhanAudioEnabled,
@@ -110,8 +124,15 @@ export function normalizeSettings(raw) {
     autoCalculateOffline: typeof raw.autoCalculateOffline === 'boolean' ? raw.autoCalculateOffline : DEFAULT_SETTINGS.autoCalculateOffline,
     quranFontSize: Number.isInteger(fontSize) && fontSize >= 24 && fontSize <= 46 ? fontSize : DEFAULT_SETTINGS.quranFontSize,
     mushafFontScale: Number.isFinite(mushafScale) ? Math.min(1.35, Math.max(0.85, Math.round(mushafScale * 20) / 20)) : DEFAULT_SETTINGS.mushafFontScale,
+    quranLineSpacing: VALID_SPACINGS.has(raw.quranLineSpacing) ? raw.quranLineSpacing : DEFAULT_SETTINGS.quranLineSpacing,
     defaultTafsir: TAFSIR_EDITIONS.some((item) => item.id === raw.defaultTafsir) ? raw.defaultTafsir : DEFAULT_SETTINGS.defaultTafsir,
     defaultTranslation: TRANSLATION_EDITIONS.some((item) => item.id === raw.defaultTranslation) ? raw.defaultTranslation : '',
+    recitationSpeed: VALID_SPEEDS.has(recitationSpeed) ? recitationSpeed : DEFAULT_SETTINGS.recitationSpeed,
+    recitationVolume: Number.isFinite(recitationVolume) ? Math.min(1, Math.max(0.1, Math.round(recitationVolume * 10) / 10)) : DEFAULT_SETTINGS.recitationVolume,
+    khatmahReminderEnabled: typeof raw.khatmahReminderEnabled === 'boolean' ? raw.khatmahReminderEnabled : DEFAULT_SETTINGS.khatmahReminderEnabled,
+    khatmahReminderTime: validClockTime(raw.khatmahReminderTime, DEFAULT_SETTINGS.khatmahReminderTime),
+    fridayReminderEnabled: typeof raw.fridayReminderEnabled === 'boolean' ? raw.fridayReminderEnabled : DEFAULT_SETTINGS.fridayReminderEnabled,
+    guideSeen: typeof raw.guideSeen === 'boolean' ? raw.guideSeen : DEFAULT_SETTINGS.guideSeen,
     onboardingDone: typeof raw.onboardingDone === 'boolean' ? raw.onboardingDone : DEFAULT_SETTINGS.onboardingDone,
   };
 }

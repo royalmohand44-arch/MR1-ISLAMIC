@@ -127,7 +127,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, FULLSCREEN_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_mr1)
-                .setColor(0xFF2F4B3E)
+                .setColor(0xFF154734)
                 .setContentTitle("حان الآن موعد صلاة " + prayerLabel)
                 .setContentText("حيّ على الصلاة — " + locationLabel + (timeLabel.isEmpty() ? "" : " (" + timeLabel + ")"))
                 .setPriority(NotificationCompat.PRIORITY_MAX)

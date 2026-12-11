@@ -29,6 +29,19 @@ function swManifestPlugin() {
 
 export default defineConfig({
   plugins: [react(), swManifestPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('react-router')) return 'vendor-router';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) return 'vendor-react';
+        },
+      },
+    },
+  },
   server: { host: '0.0.0.0', allowedHosts: true },
   preview: { host: '0.0.0.0', allowedHosts: true },
 });

@@ -1,17 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, BookOpenCheck, Calendar, Check, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Award, BookOpen, BookOpenCheck, Calendar, Check, Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../store';
 import { localDayKey, toArabic } from '../lib';
 import { mushafPages } from '../data';
-import { PageHeading } from '../components/UI';
+import { ConfirmDialog, PageHeading } from '../components/UI';
 
-const PRESET_DAYS = [7, 15, 30, 60];
+const PLAN_PRESETS = [
+  { days: 7, title: 'ختمة السبع', subtitle: 'نحو ٤ أجزاء يوميًا' },
+  { days: 15, title: 'ختمة نصف شهر', subtitle: 'جزءان يوميًا' },
+  { days: 30, title: 'الختمة الشهرية', subtitle: 'جزء واحد يوميًا' },
+  { days: 60, title: 'الختمة الميسّرة', subtitle: 'نصف جزء يوميًا' },
+];
 
 export default function Khatmah() {
-  const { khatmah, startKhatmah, recordKhatmahProgress, stopKhatmah, lastRead, chapters } = useApp();
+  const {
+    khatmah, startKhatmah, recordKhatmahProgress,
+    stopKhatmah, archiveKhatmah, lastRead, chapters,
+  } = useApp();
   const [daysInput, setDaysInput] = useState(khatmah.totalDays || 30);
   const [startPageInput, setStartPageInput] = useState(1);
+  const [confirmAction, setConfirmAction] = useState(null);
   const todayKey = localDayKey();
 
   const stats = useMemo(() => {
@@ -41,13 +50,33 @@ export default function Khatmah() {
     return found === -1 ? 604 : Math.max(1, found);
   }, [lastRead]);
 
+  const historyList = Array.isArray(khatmah?.history) ? khatmah.history : [];
+
   return (
     <div className="inner-page khatmah-page">
       <PageHeading
         eyebrow="وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا"
         title="الختمة والورد اليومي"
-        description="حدّد مدة ختمتك، وتابع وردك اليومي بسهولة مع تذكير الصفحات المطلوبة يوميًا."
+        description="اختر خطة تناسب وقتك، تابع وردك اليومي بسهولة، واحتفظ بسجل ختماتك المباركة."
         icon={BookOpenCheck}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction === 'archive' ? 'إتمام وأرشفة هذه الختمة' : 'بدء خطة ختمة جديدة'}
+        description={
+          confirmAction === 'archive'
+            ? 'سيتم حفظ هذه الختمة في سجل ختماتك السابقة وإغلاق الخطة الحالية. هل تريد المتابعة؟'
+            : 'سيتم إغلاق خطتك الحالية لتبدأ خطة جديدة. هل أنت متأكد؟'
+        }
+        confirmLabel={confirmAction === 'archive' ? 'تأكيد الأرشفة' : 'نعم، خطة جديدة'}
+        danger={confirmAction !== 'archive'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction === 'archive') archiveKhatmah();
+          else stopKhatmah();
+          setConfirmAction(null);
+        }}
       />
 
       {khatmah.active ? (
@@ -59,9 +88,14 @@ export default function Khatmah() {
                 <h2>الصفحة {toArabic(stats.currentPage)} من ٦٠٤</h2>
                 <p>سورة {stats.currentSurah?.name || 'الفاتحة'} · {toArabic(stats.percent)}٪ من المصحف</p>
               </div>
-              <button type="button" className="button button-secondary button-compact" onClick={stopKhatmah}>
-                <RotateCcw size={14} /> خطة جديدة
-              </button>
+              <div className="settings-actions-inline">
+                <button type="button" className="button button-secondary button-compact" onClick={() => setConfirmAction('archive')}>
+                  <Trophy size={14} /> أرشفة الختمة
+                </button>
+                <button type="button" className="button button-secondary button-compact" onClick={() => setConfirmAction('reset')}>
+                  <RotateCcw size={14} /> خطة جديدة
+                </button>
+              </div>
             </div>
 
             <div className="progress-track" role="progressbar" aria-label="تقدم الختمة" aria-valuemin={0} aria-valuemax={100} aria-valuenow={stats.percent}>
@@ -97,6 +131,15 @@ export default function Khatmah() {
               >
                 <Check size={16} /> سجّل إتمام ورد اليوم
               </button>
+              {stats.currentPage >= 604 && (
+                <button
+                  type="button"
+                  className="button button-gold"
+                  onClick={() => archiveKhatmah()}
+                >
+                  <Award size={16} /> ختمت بحمد الله — حفظ في السجل
+                </button>
+              )}
             </div>
           </section>
 
@@ -126,21 +169,21 @@ export default function Khatmah() {
           <div className="khatmah-setup-head">
             <span className="settings-card-icon"><Calendar size={20} /></span>
             <div>
-              <h2>ابدأ ختمة جديدة</h2>
-              <p>اختر عدد الأيام المناسبة لك وسيُحسب وردك اليومي تلقائيًا.</p>
+              <h2>اختر خطة ختمتك</h2>
+              <p>قوالب جاهزة أو مدة مخصصة وسيُحسب وردك اليومي وتوزيع الصفحات بعد كل صلاة تلقائيًا.</p>
             </div>
           </div>
 
           <div className="khatmah-presets">
-            {PRESET_DAYS.map((d) => (
+            {PLAN_PRESETS.map((p) => (
               <button
-                key={d}
+                key={p.days}
                 type="button"
-                className={`chip-toggle ${daysInput === d ? 'active' : ''}`}
-                aria-pressed={daysInput === d}
-                onClick={() => setDaysInput(d)}
+                className={`chip-toggle ${daysInput === p.days ? 'active' : ''}`}
+                aria-pressed={daysInput === p.days}
+                onClick={() => setDaysInput(p.days)}
               >
-                ختمة في {toArabic(d)} يومًا ({toArabic(Math.ceil(604 / d))} ص/يوم)
+                {p.title} · {toArabic(p.days)} يوم ({p.subtitle})
               </button>
             ))}
           </div>
@@ -169,7 +212,7 @@ export default function Khatmah() {
           </div>
 
           <div className="khatmah-preview-note">
-            المطلوب يوميًا: <strong>{toArabic(Math.ceil((604 - startPageInput + 1) / Math.max(3, daysInput)))} صفحة</strong> يوميًا تقريبًا.
+            المطلوب يوميًا: <strong>{toArabic(Math.ceil((604 - startPageInput + 1) / Math.max(3, daysInput)))} صفحة</strong> يوميًا تقريبًا (نحو {toArabic(Math.max(1, Math.ceil(Math.ceil((604 - startPageInput + 1) / Math.max(3, daysInput)) / 5)))} صفحات بعد كل صلاة).
           </div>
 
           <div className="khatmah-actions">
@@ -188,6 +231,28 @@ export default function Khatmah() {
               البدء من آخر صفحة قرأتها (ص {toArabic(resumePage)})
             </button>
           </div>
+        </section>
+      )}
+
+      {historyList.length > 0 && (
+        <section className="khatmah-history surface" aria-label="سجل الختمات السابقة">
+          <div className="khatmah-history-head">
+            <h3><Trophy size={18} /> سجل ختماتك السابقة ({toArabic(historyList.length)})</h3>
+          </div>
+          <ul className="khatmah-history-list">
+            {historyList.map((entry) => (
+              <li key={entry.id}>
+                <div>
+                  <strong>ختمة {toArabic(entry.totalDays)} يومًا</strong>
+                  <small>
+                    من ص {toArabic(entry.startPage || 1)} إلى ص {toArabic(entry.endPage || 604)} ·
+                    بدأت {entry.startedAt ? new Date(entry.startedAt).toLocaleDateString('ar-EG') : '—'}
+                  </small>
+                </div>
+                <span className="hadith-badge">أُنجزت {entry.completedAt ? new Date(entry.completedAt).toLocaleDateString('ar-EG') : ''}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>

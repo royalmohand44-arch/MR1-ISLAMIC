@@ -346,7 +346,7 @@ export async function scheduleAppNotifications({ settings, location, methodId, t
             schedule: { at, allowWhileIdle: true },
             channelId: playAdhan ? ADHAN_CHANNEL_ID : ADHKAR_CHANNEL_ID,
             smallIcon: 'ic_stat_mr1',
-            iconColor: '#2F4B3E',
+            iconColor: '#154734',
             sound: playAdhan ? `${voice.raw}.${voice.id === 'chime' ? 'wav' : 'mp3'}` : undefined,
             extra: {
               route: '/prayer',
@@ -378,8 +378,39 @@ export async function scheduleAppNotifications({ settings, location, methodId, t
         schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
         channelId: ADHKAR_CHANNEL_ID,
         smallIcon: 'ic_stat_mr1',
-        iconColor: '#2F4B3E',
+        iconColor: '#154734',
         extra: { route: spec.route, kind: 'adhkar', period: spec.key },
+      });
+    }
+
+    // Daily Khatmah reading reminder
+    if (settings.khatmahReminderEnabled) {
+      const [kHour, kMinute] = String(settings.khatmahReminderTime || '20:00').split(':').map(Number);
+      if (Number.isInteger(kHour) && Number.isInteger(kMinute)) {
+        notifications.push({
+          id: 2050,
+          title: 'وردك اليومي من القرآن',
+          body: 'لا تنسَ وردك اليومي في الختمة ولو صفحات يسيرة.',
+          schedule: { on: { hour: kHour, minute: kMinute }, repeats: true, allowWhileIdle: true },
+          channelId: ADHKAR_CHANNEL_ID,
+          smallIcon: 'ic_stat_mr1',
+          iconColor: '#154734',
+          extra: { route: '/khatmah', kind: 'khatmah' },
+        });
+      }
+    }
+
+    // Weekly Friday reminder (Surah Al-Kahf & Salawat)
+    if (settings.fridayReminderEnabled) {
+      notifications.push({
+        id: 2055,
+        title: 'نور الجمعة · سورة الكهف',
+        body: 'جمعة مباركة — لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ.',
+        schedule: { on: { weekday: 6, hour: 9, minute: 0 }, repeats: true, allowWhileIdle: true },
+        channelId: ADHKAR_CHANNEL_ID,
+        smallIcon: 'ic_stat_mr1',
+        iconColor: '#154734',
+        extra: { route: '/quran/18', kind: 'friday' },
       });
     }
 
@@ -400,7 +431,7 @@ export async function scheduleAppNotifications({ settings, location, methodId, t
           schedule: { at, allowWhileIdle: true },
           channelId: useVoice ? phrase.channelId : ADHKAR_CHANNEL_ID,
           smallIcon: 'ic_stat_mr1',
-          iconColor: '#2F4B3E',
+          iconColor: '#154734',
           sound: useVoice ? `${phrase.rawSound}.mp3` : undefined,
           extra: { route: '/tasbih', kind: 'periodic-dhikr', phraseId: phrase.id },
         });
@@ -438,7 +469,7 @@ export async function showInstantNotification(title, body, route = '/', options 
           schedule: { at: new Date(Date.now() + 400) },
           channelId: options.channelId || ADHKAR_CHANNEL_ID,
           smallIcon: 'ic_stat_mr1',
-          iconColor: '#2F4B3E',
+          iconColor: '#154734',
           sound: options.sound || undefined,
           extra: { route, kind: options.kind || 'info' },
         }],
@@ -565,6 +596,39 @@ export function checkDueWebTriggers({ settings, timings, now, timeZone }) {
       log.fired[key] = true;
       try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
       return { kind: 'adhkar', ...item, playAdhan: false };
+    }
+  }
+
+  if (settings.khatmahReminderEnabled) {
+    const [kHour, kMin] = String(settings.khatmahReminderTime || '20:00').split(':').map(Number);
+    if (Number.isInteger(kHour) && Number.isInteger(kMin)) {
+      const kKey = `khatmah:${kHour}:${kMin}`;
+      if (nowMinutes === kHour * 60 + kMin && !log.fired[kKey]) {
+        log.fired[kKey] = true;
+        try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
+        return {
+          kind: 'khatmah',
+          title: 'وردك اليومي من القرآن',
+          body: 'حان موعد ورد الختمة اليومي — افتح المصحف وتابع القراءة.',
+          route: '/khatmah',
+          playAdhan: false,
+        };
+      }
+    }
+  }
+
+  if (settings.fridayReminderEnabled && now.getDay() === 5 && nowMinutes === 9 * 60) {
+    const fKey = 'friday:kahf';
+    if (!log.fired[fKey]) {
+      log.fired[fKey] = true;
+      try { localStorage.setItem(NOTIFIED_LOG_KEY, JSON.stringify(log)); } catch { /* ignore */ }
+      return {
+        kind: 'friday',
+        title: 'نور الجمعة · سورة الكهف',
+        body: 'جمعة مباركة — اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ.',
+        route: '/quran/18',
+        playAdhan: false,
+      };
     }
   }
 

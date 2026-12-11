@@ -65,6 +65,9 @@ export default function Tracker() {
   const monthStats = useMemo(() => {
     let prayersTotal = 0;
     let jamaahTotal = 0;
+    let ontimeTotal = 0;
+    let lateTotal = 0;
+    let fullDays = 0;
     let habitsTotal = 0;
     let streak = 0;
     let streakBroken = false;
@@ -73,9 +76,14 @@ export default function Tracker() {
       const entry = tracker?.days?.[k];
       const doneCount = PRAYERS.filter((p) => Boolean(entry?.prayers?.[p.key])).length;
       const jamaahCount = PRAYERS.filter((p) => entry?.prayers?.[p.key] === 'jamaah').length;
+      const ontimeCount = PRAYERS.filter((p) => entry?.prayers?.[p.key] === 'ontime').length;
+      const lateCount = PRAYERS.filter((p) => entry?.prayers?.[p.key] === 'late').length;
       const habCount = EXTRA_HABITS.filter((h) => Boolean(entry?.[h.key])).length;
       prayersTotal += doneCount;
       jamaahTotal += jamaahCount;
+      ontimeTotal += ontimeCount;
+      lateTotal += lateCount;
+      if (doneCount === 5) fullDays += 1;
       habitsTotal += habCount;
       if (!streakBroken) {
         if (doneCount === 5) streak += 1;
@@ -83,7 +91,8 @@ export default function Tracker() {
       }
     }
     const adherence = Math.round((prayersTotal / (30 * 5)) * 100);
-    return { prayersTotal, jamaahTotal, habitsTotal, streak, adherence };
+    const habitsAdherence = Math.round((habitsTotal / (30 * EXTRA_HABITS.length)) * 100);
+    return { prayersTotal, jamaahTotal, ontimeTotal, lateTotal, fullDays, habitsTotal, habitsAdherence, streak, adherence };
   }, [tracker]);
 
   const setPrayerStatus = (prayerKey, statusId) => {
@@ -214,12 +223,17 @@ export default function Tracker() {
         <div className="tracker-bars">
           {recent7.map((d) => (
             <div key={d.key} className="tracker-bar-col">
-              <div className="tracker-bar-track">
+              <div className="tracker-bar-track" title={`${toArabic(d.percent)}٪`}>
                 <div className="tracker-bar-fill" style={{ height: `${Math.max(8, d.percent)}%` }} />
               </div>
               <small>{d.key === todayKey ? 'اليوم' : d.short}</small>
             </div>
           ))}
+        </div>
+        <div className="tracker-month-breakdown">
+          <span>أيام الإتمام الكامل (٥/٥): <strong>{toArabic(monthStats.fullDays)} يومًا</strong></span>
+          <span>جماعة: <strong>{toArabic(monthStats.jamaahTotal)}</strong> · في وقتها: <strong>{toArabic(monthStats.ontimeTotal)}</strong> · قضاء: <strong>{toArabic(monthStats.lateTotal)}</strong></span>
+          <span>النوافل والأذكار (٣٠ يومًا): <strong>{toArabic(monthStats.habitsAdherence)}٪</strong></span>
         </div>
       </section>
     </div>

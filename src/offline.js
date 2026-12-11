@@ -9,10 +9,56 @@ const MUSHAF_FLAG_KEY = 'mr1-mushaf-offline';
 const TAFSIR_FLAG_KEY = 'mr1-tafsir-offline';
 const AUDIO_INDEX_KEY = 'mr1-offline-audio-index';
 
-export function registerServiceWorker() {
+let swRegistrationRef = null;
+const swUpdateListeners = new Set();
+
+export function onServiceWorkerUpdate(listener) {
+  if (typeof listener !== 'function') return () => {};
+  swUpdateListeners.add(listener);
+  if (swRegistrationRef?.waiting) listener(swRegistrationRef);
+  return () => swUpdateListeners.delete(listener);
+}
+
+export function applyServiceWorkerUpdate() {
+  if (swRegistrationRef?.waiting) {
+    swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    window.location.reload();
+  }
+  return false;
+}
+
+export function registerServiceWorker(onUpdate) {
+  if (onUpdate) swUpdateListeners.add(onUpdate);
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || Capacitor.isNativePlatform()) return;
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+      .then((reg) => {
+        swRegistrationRef = reg;
+        if (reg.waiting) {
+          swUpdateListeners.forEach((cb) => cb(reg));
+        }
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              swUpdateListeners.forEach((cb) => cb(reg));
+            }
+          });
+        });
+      })
+      .catch(() => {});
   });
 }
 
@@ -105,6 +151,10 @@ export async function downloadMushafOffline(onProgress) {
   for (const url of urls) {
     const response = await fetch(url, { cache: 'reload' });
     if (!response.ok) throw new Error(`Failed to fetch ${url}`);
+    const ct = (response.headers.get('content-type') || '').toLowerCase();
+    if (!url.endsWith('.html') && ct.includes('text/html')) {
+      throw new Error(`Invalid HTML fallback received for ${url}`);
+    }
     await cache.put(url, response);
     done += 1;
     onProgress?.(Math.round((done / urls.length) * 100));
@@ -121,24 +171,39 @@ export async function removeMushafOffline() {
 export async function downloadTafsirOffline(onProgress) {
   if (typeof caches === 'undefined') throw new Error('Cache API unavailable');
   const base = import.meta.env.BASE_URL || '/';
-  const urls = [
+  const requiredUrls = [
     `${base}data/tafsir-muyassar.json`,
-    `${base}data/cities.json`,
     `${base}data/hadith-library.json`,
     `${base}data/asma-ul-husna.json`,
     `${base}data/duas-ruqyah.json`,
     `${base}data/asbab-nuzul.json`,
   ];
+  const optionalUrls = [`${base}data/cities.json`];
+  const allUrls = [...requiredUrls, ...optionalUrls];
   const cache = await caches.open(TAFSIR_CACHE_NAME);
   let done = 0;
-  for (const url of urls) {
-    onProgress?.(Math.max(10, Math.round((done / urls.length) * 100)));
+
+  for (const url of requiredUrls) {
+    onProgress?.(Math.max(10, Math.round((done / allUrls.length) * 100)));
     const response = await fetch(url, { cache: 'reload' });
     if (!response.ok) throw new Error(`Failed to fetch ${url}`);
+    const ct = (response.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) throw new Error(`Invalid content for ${url}`);
     await cache.put(url, response);
     done += 1;
-    onProgress?.(Math.round((done / urls.length) * 100));
+    onProgress?.(Math.round((done / allUrls.length) * 100));
   }
+
+  for (const url of optionalUrls) {
+    try {
+      const response = await fetch(url, { cache: 'reload' });
+      const ct = (response.headers.get('content-type') || '').toLowerCase();
+      if (response.ok && !ct.includes('text/html')) await cache.put(url, response);
+    } catch { /* optional cities dataset can fail without blocking core tafsir */ }
+    done += 1;
+    onProgress?.(Math.round((done / allUrls.length) * 100));
+  }
+
   try { localStorage.setItem(TAFSIR_FLAG_KEY, 'true'); } catch { /* ignore */ }
   return true;
 }
@@ -236,6 +301,41 @@ export async function resolvePlayableAudioSrc(url) {
     }
   } catch { /* fall back to remote URL */ }
   return { src: url, revoke: null, offlineCached: false };
+}
+
+export async function getOfflineDiagnostics() {
+  let quota = 0;
+  let usage = 0;
+  if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      quota = Number(est.quota) || 0;
+      usage = Number(est.usage) || 0;
+    } catch { /* ignore */ }
+  }
+  const cacheCounts = { core: 0, mushaf: 0, tafsir: 0, audio: 0 };
+  if (typeof caches !== 'undefined') {
+    try {
+      const keys = await caches.keys();
+      for (const name of keys) {
+        const cache = await caches.open(name);
+        const count = (await cache.keys()).length;
+        if (name.startsWith('mr1-core-')) cacheCounts.core += count;
+        else if (name === MUSHAF_CACHE_NAME) cacheCounts.mushaf = count;
+        else if (name === TAFSIR_CACHE_NAME) cacheCounts.tafsir = count;
+        else if (name === AUDIO_CACHE_NAME) cacheCounts.audio = count;
+      }
+    } catch { /* ignore */ }
+  }
+  const audioIndex = readOfflineAudioIndex();
+  const audioBytes = Object.values(audioIndex).reduce((sum, item) => sum + (Number(item?.size) || 0), 0);
+  return { usage, quota, cacheCounts, audioBytes, audioCount: Object.keys(audioIndex).length };
+}
+
+export async function clearRuntimeCoreCache() {
+  if (typeof caches === 'undefined') return;
+  const keys = await caches.keys();
+  await Promise.all(keys.filter((k) => k.startsWith('mr1-core-')).map((k) => caches.delete(k)));
 }
 
 export function formatBytesArabic(bytes) {

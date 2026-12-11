@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, MoonStar, RotateCcw, Search, Sparkles, Sunrise, Sun } from 'lucide-react';
 import { useApp } from '../store';
 import { dhikrItemPeriod, dhikrProgressKey, dhikrTracking, displayDhikrText, normalizeArabic, toArabic } from '../lib';
-import { EmptyState, FavoriteButton, PageHeading } from '../components/UI';
+import { ConfirmDialog, EmptyState, FavoriteButton, PageHeading } from '../components/UI';
 
 const special = [
   { id: 1, title: 'أذكار الصباح والمساء', description: 'نور يرافقك في بداية يومك ونهايته', icon: Sunrise, color: 'morning' },
@@ -30,6 +30,7 @@ export function AdhkarCategory() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const { adhkar, dhikrProgress, incrementDhikr, resetDhikr, copyText } = useApp();
+  const [confirmReset, setConfirmReset] = useState(false);
   const [period, setPeriod] = useState(() => {
     try { return localStorage.getItem('mr1-adhkar-period') === 'evening' ? 'evening' : 'morning'; }
     catch { return 'morning'; }
@@ -55,10 +56,18 @@ export function AdhkarCategory() {
   const completed = visibleItems.filter((item) => (dhikrProgress[dhikrProgressKey(category.id, item.id, period)] || 0) >= dhikrTracking(category.id, item).target).length;
   const percentage = visibleItems.length ? Math.round((completed / visibleItems.length) * 100) : 0;
   return <div className="inner-page dhikr-detail-page">
+    <ConfirmDialog
+      open={confirmReset}
+      title="إعادة عدّ أذكار هذه المجموعة"
+      description={`هل تريد تصفير عدّاد «${category.category}» لهذه الفترة؟`}
+      confirmLabel="نعم، إعادة العدّ"
+      onCancel={() => setConfirmReset(false)}
+      onConfirm={() => { resetDhikr(category.id, period); setConfirmReset(false); }}
+    />
     <div className="backline"><Link to="/adhkar"><ChevronRight size={17}/> كل الأذكار</Link><span>الأذكار والأدعية / {category.category}</span></div>
     <div className="dhikr-detail-hero"><span className="dhikr-hero-icon"><Sparkles size={25}/></span><div><span>الأَذْكَارُ وَالأَدْعِيَةُ</span><h1>{category.category}</h1><p>خذ وقتك، وردّد بقلب حاضر.</p></div><div className="dhikr-hero-count"><strong>{toArabic(visibleItems.length)}</strong><span>ذكر ودعاء</span></div></div>
     {category.id === 1 && <div className="dhikr-period surface"><div><strong>ورد الصباح والمساء</strong><small>لكل فترة عدّاد مستقل. تُخفى الأذكار التي يخصّ نصها الفترة الأخرى؛ اتبع الصيغة الواردة.</small></div><div className="dhikr-period-options" role="group" aria-label="فترة الأذكار"><button type="button" aria-pressed={period === 'morning'} onClick={() => choosePeriod('morning')}><Sunrise size={16}/> الصباح</button><button type="button" aria-pressed={period === 'evening'} onClick={() => choosePeriod('evening')}><MoonStar size={16}/> المساء</button></div></div>}
-    <div className="dhikr-progress surface"><div><strong>إنجازك اليوم</strong><span>{toArabic(completed)} من {toArabic(visibleItems.length)} أذكار مكتملة</span></div><div className="progress-track" role="progressbar" aria-label="إنجاز الأذكار" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}><span style={{ width: `${percentage}%` }}/></div><button onClick={() => resetDhikr(category.id, period)}><RotateCcw size={15}/> إعادة العدّ</button></div>
+    <div className="dhikr-progress surface"><div><strong>إنجازك اليوم</strong><span>{toArabic(completed)} من {toArabic(visibleItems.length)} أذكار مكتملة</span></div><div className="progress-track" role="progressbar" aria-label="إنجاز الأذكار" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}><span style={{ width: `${percentage}%` }}/></div><button type="button" onClick={() => setConfirmReset(true)}><RotateCcw size={15}/> إعادة العدّ</button></div>
     <p className="dhikr-hint">العداد للمساعدة في المتابعة؛ اتبع التكرارات الواردة في النص، خصوصًا الأذكار المركبة. يُحفظ تقدمك على هذا الجهاز ويتجدد يوميًا.{category.id === 1 && ' يظهر التقدم المحفوظ من الإصدار السابق تحت الصباح.'}</p>
     <div className="dhikr-list">{visibleItems.map((item, index) => {
       const key = dhikrProgressKey(category.id, item.id, period);

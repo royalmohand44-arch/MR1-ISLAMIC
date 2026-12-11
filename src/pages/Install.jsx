@@ -11,7 +11,7 @@ export default function Install() {
       <PageHeading
         eyebrow="تَطْبِيقُ الْهَاتِفِ"
         title="تثبيت MR1 Islamic"
-        description="ثبّت التطبيق على هاتفك الأندرويد بصيغة APK مباشرة، أو على جهاز الآيفون والآيباد في خطوات سريعة."
+        description="ثبّت التطبيق على أندرويد بصيغة APK أو عبر الويب (PWA)، أو على الآيفون والآيباد عبر Safari، مع حزمة iOS غير موقّعة للتثبيت الجانبي."
         icon={Smartphone}
       />
 

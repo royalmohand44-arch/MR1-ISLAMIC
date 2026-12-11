@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowUpLeft, BookOpen, Bookmark, CalendarDays, ChevronLeft, CircleDot,
-  Clock3, Compass, Headphones, LibraryBig, MoonStar, Play, Repeat2, Sparkles, Sun, Sunrise,
+  Clock3, Compass, Headphones, LibraryBig, MoonStar, Play, Repeat2, Sparkles, Sun, Sunrise, X,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
@@ -40,6 +40,14 @@ export default function Dashboard() {
   const dailyVerse = pickDailyVerse(now);
   const dailyNote = pickDailyInspiration(now);
   const displayName = user ? (profile?.displayName || '').trim() : '';
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try { return localStorage.getItem('mr1-onboarding-dismissed') !== '1'; }
+    catch { return false; }
+  });
+  const dismissOnboarding = () => {
+    setShowOnboarding(false);
+    try { localStorage.setItem('mr1-onboarding-dismissed', '1'); } catch {}
+  };
 
   return <div className="dashboard">
     <div className="welcome-row">
@@ -63,6 +71,34 @@ export default function Dashboard() {
       </div>
       <div className="hero-bottomline" aria-hidden="true"><span>قُرْآنٌ · ذِكْرٌ · صَلَاةٌ</span><span>{dailyNote}</span></div>
     </section>
+
+    {showOnboarding && (
+      <section className="onboarding-card surface" aria-label="دليل البداية السريعة">
+        <div className="onboarding-head">
+          <div>
+            <span className="detail-kicker"><Sparkles size={13}/> أهلاً بك — ٣ خطوات للبداية</span>
+            <h3>اجعل تطبيقك جاهزًا ليومك في دقيقة واحدة</h3>
+          </div>
+          <button type="button" className="icon-button" onClick={dismissOnboarding} aria-label="إخفاء دليل البداية">
+            <X size={17}/>
+          </button>
+        </div>
+        <div className="onboarding-steps">
+          <Link to="/settings" className="onboarding-step">
+            <strong>١. اضبط مدينتك والأذان</strong>
+            <small>فعّل الإشعارات وصوت الأذان وتذكير الأذكار والختمة.</small>
+          </Link>
+          <Link to="/mushaf" className="onboarding-step">
+            <strong>٢. افتح المصحف أو الختمة</strong>
+            <small>اقرأ بالرسم العثماني وأضف علاماتك وملاحظاتك أوفلاين.</small>
+          </Link>
+          <Link to="/account" className="onboarding-step">
+            <strong>٣. احفظ تقدمك سحابيًا</strong>
+            <small>سجّل دخولك أو صدّر نسخة احتياطية من الإعدادات.</small>
+          </Link>
+        </div>
+      </section>
+    )}
 
     <section className="quick-section" aria-labelledby="spaces-heading">
       <div className="quick-top"><div><span>دَلِيلُ مَسَاحَاتِكَ <b> / 01</b></span><h2 id="spaces-heading">كل ما يُنير يومك <i>✳</i></h2></div><span className="quick-top-note">اختر وجهتك، وابدأ من هنا <span>↙</span></span></div>

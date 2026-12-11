@@ -18,8 +18,8 @@ env:
   VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_8vMyTUjFQNllmXQJuNWcPA_xXnUKM-y' }}
 
 jobs:
-  android-apk:
-    name: Build Android APK
+  android-debug:
+    name: Build Android Debug APK (Test & Verification)
     runs-on: ubuntu-latest
 
     steps:
@@ -55,13 +55,95 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build signed Release APK
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          mkdir -p dist-debug
+          cp app/build/outputs/apk/debug/app-debug.apk dist-debug/MR1-Islamic-debug.apk
+          ls -lh dist-debug/MR1-Islamic-debug.apk
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mr1-islamic-android-debug
+          path: android/dist-debug/MR1-Islamic-debug.apk
+          retention-days: 14
+
+  android-release:
+    name: Build Signed Android Production Release APK
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    outputs:
+      signed_release_built: ${{ steps.signing-check.outputs.has_keystore }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check persistent production signing secrets
+        id: signing-check
+        env:
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "Persistent production keystore configured via GitHub Secrets."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 (and signing secrets) are not configured. Skipping production Release APK signing so ephemeral keys never break existing user upgrades. See MOBILE.md."
+          fi
+
+      - name: Setup Node.js
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools" ]; then
+            mkdir -p "$ANDROID_HOME/licenses"
+            yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Install dependencies & verify unit tests
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        run: |
+          npm ci
+          npm test
+
+      - name: Build web assets & sync Capacitor Android
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build Release APK
+        if: steps.signing-check.outputs.has_keystore == 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease
 
-      - name: Align & sign distributable Release MR1-Islamic.apk (v1 + v2 + v3)
+      - name: Align & sign Production MR1-Islamic.apk using persistent Keystore
+        if: steps.signing-check.outputs.has_keystore == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p android/dist-apk
@@ -74,29 +156,14 @@ jobs:
           UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED_APK="/tmp/app-release-aligned.apk"
           FINAL_APK="android/dist-apk/MR1-Islamic.apk"
+          KEYSTORE_FILE="/tmp/mr1-release.keystore"
 
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > /tmp/mr1-release.keystore
-            KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
-            KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
-            KEY_PASS="${{ secrets.ANDROID_KEY_PASSWORD }}"
-          else
-            rm -f /tmp/mr1-release.keystore
-            keytool -genkeypair -noprompt -v \
-              -keystore /tmp/mr1-release.keystore \
-              -alias mr1islamic \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "mr1islamic-release-2026" \
-              -keypass "mr1islamic-release-2026" \
-              -dname "CN=MR1 Islamic, OU=Mobile, O=MR1 Islamic, L=Cairo, S=Cairo, C=EG"
-            KS_PASS="mr1islamic-release-2026"
-            KEY_ALIAS="mr1islamic"
-            KEY_PASS="mr1islamic-release-2026"
-          fi
+          trap 'rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"' EXIT
+          echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
 
           "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks /tmp/mr1-release.keystore \
+            --ks "$KEYSTORE_FILE" \
             --ks-pass "pass:$KS_PASS" \
             --ks-key-alias "$KEY_ALIAS" \
             --key-pass "pass:$KEY_PASS" \
@@ -106,8 +173,6 @@ jobs:
             --out "$FINAL_APK" \
             "$ALIGNED_APK"
 
-          rm -f /tmp/mr1-release.keystore "$ALIGNED_APK"
-
           echo "=== Verify zipalign ==="
           "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$FINAL_APK"
           echo "=== Verify apksigner ==="
@@ -116,21 +181,21 @@ jobs:
           BADGING="$("$BUILD_TOOLS_DIR/aapt2" dump badging "$FINAL_APK")"
           echo "$BADGING" | head -n 30
           if echo "$BADGING" | grep -q "application-debuggable"; then
-            echo "ERROR: APK must not be debuggable!" >&2
+            echo "ERROR: Production APK must not be debuggable!" >&2
             exit 1
           fi
           ls -lh "$FINAL_APK"
 
-      - name: Upload Android APK Artifacts
+      - name: Upload Production Release APK Artifact
+        if: steps.signing-check.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: mr1-islamic-android-apks
-          path: |
-            android/dist-apk/MR1-Islamic.apk
+          name: mr1-islamic-android-release
+          path: android/dist-apk/MR1-Islamic.apk
           retention-days: 30
 
   ios-build:
-    name: Build iOS App (Unsigned IPA)
+    name: Build iOS Unsigned Archive (.ipa for Xcode/AltStore/Sideloadly)
     runs-on: macos-latest
 
     steps:
@@ -167,7 +232,7 @@ jobs:
           cd ios/ipa
           zip -qry ../MR1-Islamic-iOS-unsigned.ipa Payload
 
-      - name: Upload iOS Artifact
+      - name: Upload iOS Unsigned IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: mr1-islamic-ios-unsigned
@@ -175,28 +240,38 @@ jobs:
           retention-days: 30
 
   publish-release:
-    name: Publish Direct Download Release
-    needs: [android-apk, ios-build]
+    name: Publish Mobile Artifacts to GitHub Release
+    needs: [android-debug, android-release, ios-build]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download Android APK artifact
+      - name: Download Android Debug APK
         uses: actions/download-artifact@v4
         with:
-          name: mr1-islamic-android-apks
-          path: release-assets/android
+          name: mr1-islamic-android-debug
+          path: release-assets/android-debug
 
-      - name: Download iOS IPA artifact
+      - name: Download Android Signed Release APK (when secrets configured)
+        if: needs.android-release.outputs.signed_release_built == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mr1-islamic-android-release
+          path: release-assets/android-release
+
+      - name: Download iOS Unsigned IPA
         uses: actions/download-artifact@v4
         with:
           name: mr1-islamic-ios-unsigned
           path: release-assets/ios
 
-      - name: Locate direct APK & IPA files
+      - name: Prepare release files
         run: |
           mkdir -p release-assets/final
-          cp "$(find release-assets/android -name 'MR1-Islamic.apk' | head -n 1)" release-assets/final/MR1-Islamic.apk
+          cp "$(find release-assets/android-debug -name 'MR1-Islamic-debug.apk' | head -n 1)" release-assets/final/MR1-Islamic-debug.apk
+          if [ -d release-assets/android-release ]; then
+            cp "$(find release-assets/android-release -name 'MR1-Islamic.apk' | head -n 1)" release-assets/final/MR1-Islamic.apk
+          fi
           cp "$(find release-assets/ios -name 'MR1-Islamic-iOS-unsigned.ipa' | head -n 1)" release-assets/final/MR1-Islamic-iOS-unsigned.ipa
           ls -lh release-assets/final/
 
@@ -205,16 +280,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPO: ${{ github.repository }}
           COMMIT_SHA: ${{ github.sha }}
+          SIGNED_RELEASE_READY: ${{ needs.android-release.outputs.signed_release_built }}
         run: |
           set -euo pipefail
-          NOTES="تطبيق MR1 Islamic الجاهز للتحميل المباشر (Android APK + iOS Unsigned IPA). آخر بناء من الكوميت ${COMMIT_SHA}."
+          if [ "$SIGNED_RELEASE_READY" = "true" ]; then
+            NOTES="تطبيق MR1 Islamic للتحميل المباشر (نسخة إنتاج موقّعة بمفتاح دائم MR1-Islamic.apk + نسخة اختبار Debug + حزمة iOS غير الموقّعة للتثبيت عبر AltStore/Xcode). الكوميت: ${COMMIT_SHA}."
+          else
+            NOTES="تنبيه التوقيع: لم يتم ضبط أسرار مفتاح الإنتاج الدائم (ANDROID_KEYSTORE_BASE64) في المستودع بعد، لذلك يُنشر هنا ملف الاختبار MR1-Islamic-debug.apk وحزمة iOS غير الموقّعة MR1-Islamic-iOS-unsigned.ipa فقط مع الإبقاء على أي نسخة إنتاج موقّعة سابقة دون استبدالها بمفتاح مؤقت."
+          fi
+
+          FILES=(release-assets/final/MR1-Islamic-debug.apk release-assets/final/MR1-Islamic-iOS-unsigned.ipa)
+          if [ -f release-assets/final/MR1-Islamic.apk ]; then
+            FILES=(release-assets/final/MR1-Islamic.apk "${FILES[@]}")
+          fi
+
           if gh release view mobile-latest --repo "$GITHUB_REPO" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPO/git/refs/tags/mobile-latest" -f sha="$COMMIT_SHA" -F force=true || true
-            gh release upload mobile-latest \
-              release-assets/final/MR1-Islamic.apk \
-              release-assets/final/MR1-Islamic-iOS-unsigned.ipa \
-              --repo "$GITHUB_REPO" \
-              --clobber
+            gh release upload mobile-latest "${FILES[@]}" --repo "$GITHUB_REPO" --clobber
             gh release edit mobile-latest \
               --repo "$GITHUB_REPO" \
               --title "MR1 Islamic Mobile (Android APK & iOS)" \
@@ -222,8 +304,7 @@ jobs:
               --latest
           else
             gh release create mobile-latest \
-              release-assets/final/MR1-Islamic.apk \
-              release-assets/final/MR1-Islamic-iOS-unsigned.ipa \
+              "${FILES[@]}" \
               --repo "$GITHUB_REPO" \
               --target "$COMMIT_SHA" \
               --title "MR1 Islamic Mobile (Android APK & iOS)" \

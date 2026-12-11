@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  BatteryCharging, Bell, BookOpen, Check, Download, LocateFixed, MapPin, Moon, Play,
-  Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Sun, Trash2, Volume2, Wifi, WifiOff,
+  BatteryCharging, Bell, BookOpen, Check, Database, Download, HardDrive, LocateFixed,
+  MapPin, Moon, Play, RefreshCw, Settings as SettingsIcon, ShieldCheck, Sparkles, Square,
+  Sun, Trash2, Upload, Volume2, Wifi, WifiOff,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useTheme } from '../theme';
@@ -9,7 +10,7 @@ import { CITIES, METHODS, PRAYERS, toArabic } from '../lib';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../editions';
 import { ADHAN_VOICE_OPTIONS, DHIKR_INTERVAL_OPTIONS, DHIKR_REMINDER_OPTIONS } from '../notifications';
 import { formatBytesArabic } from '../offline';
-import { PageHeading } from '../components/UI';
+import { ConfirmDialog, PageHeading } from '../components/UI';
 import InstallAppCard from '../components/InstallAppCard';
 
 const ADHKAR_SCHEDULES = [
@@ -28,9 +29,32 @@ export default function Settings() {
     mushafOffline, mushafDownloadProgress, downloadMushaf, deleteMushafOffline,
     tafsirOffline, tafsirDownloadProgress, downloadTafsir, deleteTafsirOffline,
     offlineAudio, removeOfflineAudioItem, clearOfflineAudio,
+    exportUserBackup, importUserBackup, swUpdateAvailable, applyAppUpdate, notify,
   } = useApp();
 
   const savedAudioEntries = Object.values(offlineAudio || {});
+  const fileInputRef = useRef(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [pendingImportData, setPendingImportData] = useState(null);
+  const [storageInfo, setStorageInfo] = useState(null);
+  const [swActive, setSwActive] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (typeof navigator !== 'undefined') {
+      if (navigator.storage?.estimate) {
+        navigator.storage.estimate()
+          .then((est) => { if (alive) setStorageInfo({ usage: est.usage || 0, quota: est.quota || 0 }); })
+          .catch(() => {});
+      }
+      if (navigator.serviceWorker?.getRegistration) {
+        navigator.serviceWorker.getRegistration()
+          .then((reg) => { if (alive) setSwActive(Boolean(reg?.active)); })
+          .catch(() => {});
+      }
+    }
+    return () => { alive = false; };
+  }, [mushafOffline, tafsirOffline, savedAudioEntries.length]);
 
   const togglePrayerAlert = (key) => {
     updateSettings({
@@ -60,13 +84,71 @@ export default function Settings() {
     return 'قيد الطلب';
   };
 
+  const handleExportBackup = () => {
+    const payload = exportUserBackup();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mr1-islamic-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify('تم تصدير النسخة الاحتياطية بنجاح');
+  };
+
+  const handlePickImportFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+      setPendingImportData(parsed);
+      setConfirmState({
+        type: 'import',
+        title: 'استعادة نسخة احتياطية',
+        description: 'سيؤدي استيراد هذا الملف إلى تحديث المفضلة والملاحظات والختمة ومتتبع العبادات والإعدادات الحالية. هل تريد المتابعة؟',
+        confirmLabel: 'استعادة البيانات',
+        danger: false,
+      });
+    } catch {
+      notify('ملف النسخة الاحتياطية غير صالح');
+    }
+  };
+
+  const executeConfirm = () => {
+    if (!confirmState) return;
+    if (confirmState.type === 'delete-mushaf') deleteMushafOffline();
+    else if (confirmState.type === 'delete-tafsir') deleteTafsirOffline();
+    else if (confirmState.type === 'clear-audio') clearOfflineAudio();
+    else if (confirmState.type === 'import' && pendingImportData) {
+      const res = importUserBackup(pendingImportData);
+      if (!res?.ok) notify(res?.error || 'تعذّر استيراد النسخة الاحتياطية');
+      setPendingImportData(null);
+    }
+    setConfirmState(null);
+  };
+
   return (
     <div className="inner-page settings-page">
       <PageHeading
         eyebrow="تخصيص التطبيق"
         title="الإعدادات"
-        description="الصلاة، التنبيهات، الذكر الصوتي، القراءة، والأوفلاين."
+        description="الصلاة، التنبيهات، الذكر الصوتي، القراءة، النسخ الاحتياطي، والأوفلاين."
         icon={SettingsIcon}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        confirmLabel={confirmState?.confirmLabel}
+        danger={confirmState?.danger !== false}
+        onCancel={() => { setConfirmState(null); setPendingImportData(null); }}
+        onConfirm={executeConfirm}
       />
 
       <div className="settings-status-strip surface">
@@ -285,14 +367,14 @@ export default function Settings() {
               className="button button-secondary button-compact"
               onClick={() => previewAdhan({ fullscreen: true, prayerKey: 'Dhuhr', prayerLabel: 'الظهر' })}
             >
-              أذان النهار (الظهر/العصر)
+              أذان النهار
             </button>
             <button
               type="button"
               className="button button-secondary button-compact"
               onClick={() => previewAdhan({ fullscreen: true, prayerKey: 'Maghrib', prayerLabel: 'المغرب' })}
             >
-              أذان الليل (المغرب/العشاء/الفجر)
+              أذان الليل
             </button>
             {hasNativeOverlay && (
               <button
@@ -300,7 +382,7 @@ export default function Settings() {
                 className="button button-secondary button-compact"
                 onClick={() => previewNativeAdhan()}
               >
-                <Play size={14} /> تجربة الظهور فوق التطبيقات
+                <Play size={14} /> الظهور فوق التطبيقات
               </button>
             )}
           </div>
@@ -383,19 +465,19 @@ export default function Settings() {
           </div>
         </section>
 
-        {/* 4. Daily Adhkar Reminders */}
+        {/* 4. Daily Adhkar, Khatmah & Friday Reminders */}
         <section className="settings-card surface" aria-labelledby="settings-adhkar">
           <div className="settings-card-head">
             <span className="settings-card-icon"><Sparkles size={17} /></span>
             <div>
-              <h2 id="settings-adhkar">مواعيد الأذكار اليومية</h2>
+              <h2 id="settings-adhkar">مواعيد الأذكار والختمة والجمعة</h2>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
               <strong>ربط الصباح والمساء بمواقيت الصلاة</strong>
-              <small style={{ display: 'block', color: 'var(--ink-soft)', fontSize: '0.8rem' }}>
+              <small style={{ display: 'block', color: 'var(--mr-ink-soft)', fontSize: '0.8rem' }}>
                 {settings.adhkarSyncWithPrayer
                   ? `تلقائي: الصباح ${adhkarSchedule?.morning?.time || '05:30'} · المساء ${adhkarSchedule?.evening?.time || '16:15'}`
                   : 'مواعيد ثابتة حسب اختيارك'}
@@ -440,6 +522,58 @@ export default function Settings() {
                 </div>
               );
             })}
+
+            <div className="adhkar-schedule-item">
+              <strong>تذكير ورد الختمة اليومي</strong>
+              <div className="adhkar-schedule-controls">
+                <input
+                  type="time"
+                  aria-label="وقت تذكير الختمة"
+                  value={settings.khatmahReminder?.time || '20:30'}
+                  onChange={(e) => updateSettings({
+                    khatmahReminder: { ...settings.khatmahReminder, time: e.target.value },
+                  })}
+                />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="تفعيل تذكير الختمة اليومي"
+                  aria-checked={Boolean(settings.khatmahReminder?.enabled)}
+                  className={`switch-pill ${settings.khatmahReminder?.enabled ? 'on' : ''}`}
+                  onClick={() => updateSettings({
+                    khatmahReminder: { ...settings.khatmahReminder, enabled: !settings.khatmahReminder?.enabled },
+                  })}
+                >
+                  {settings.khatmahReminder?.enabled ? 'مفعّل' : 'متوقف'}
+                </button>
+              </div>
+            </div>
+
+            <div className="adhkar-schedule-item">
+              <strong>تذكير سورة الكهف يوم الجمعة</strong>
+              <div className="adhkar-schedule-controls">
+                <input
+                  type="time"
+                  aria-label="وقت تذكير الجمعة"
+                  value={settings.fridayReminder?.time || '10:00'}
+                  onChange={(e) => updateSettings({
+                    fridayReminder: { ...settings.fridayReminder, time: e.target.value },
+                  })}
+                />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="تفعيل تذكير سورة الكهف"
+                  aria-checked={Boolean(settings.fridayReminder?.enabled)}
+                  className={`switch-pill ${settings.fridayReminder?.enabled ? 'on' : ''}`}
+                  onClick={() => updateSettings({
+                    fridayReminder: { ...settings.fridayReminder, enabled: !settings.fridayReminder?.enabled },
+                  })}
+                >
+                  {settings.fridayReminder?.enabled ? 'مفعّل' : 'متوقف'}
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -539,7 +673,17 @@ export default function Settings() {
               ) : mushafOffline ? (
                 <>
                   <span className="offline-pill is-saved"><Check size={13} /> جاهز</span>
-                  <button type="button" aria-label="حذف نسخة المصحف" className="button button-secondary button-compact" onClick={deleteMushafOffline}>
+                  <button
+                    type="button"
+                    aria-label="حذف نسخة المصحف"
+                    className="button button-secondary button-compact"
+                    onClick={() => setConfirmState({
+                      type: 'delete-mushaf',
+                      title: 'حذف نسخة المصحف المحفوظة',
+                      description: 'لن يعمل المصحف دون إنترنت حتى تعيد تحميله لاحقًا.',
+                      confirmLabel: 'حذف النسخة',
+                    })}
+                  >
                     <Trash2 size={14} /> حذف
                   </button>
                 </>
@@ -562,7 +706,17 @@ export default function Settings() {
               ) : tafsirOffline ? (
                 <>
                   <span className="offline-pill is-saved"><Check size={13} /> جاهز</span>
-                  <button type="button" aria-label="حذف نسخة التفسير" className="button button-secondary button-compact" onClick={deleteTafsirOffline}>
+                  <button
+                    type="button"
+                    aria-label="حذف نسخة التفسير"
+                    className="button button-secondary button-compact"
+                    onClick={() => setConfirmState({
+                      type: 'delete-tafsir',
+                      title: 'حذف نسخة التفسير المحفوظة',
+                      description: 'سيُحذف التفسير الميسّر وأسباب النزول من ذاكرة أوفلاين.',
+                      confirmLabel: 'حذف النسخة',
+                    })}
+                  >
                     <Trash2 size={14} /> حذف
                   </button>
                 </>
@@ -578,7 +732,18 @@ export default function Settings() {
             <div className="offline-audio-head">
               <strong>التلاوات المحفوظة ({toArabic(savedAudioEntries.length)})</strong>
               {savedAudioEntries.length > 0 && (
-                <button type="button" className="text-button" onClick={clearOfflineAudio}>حذف الكل</button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setConfirmState({
+                    type: 'clear-audio',
+                    title: 'حذف جميع التلاوات المحفوظة',
+                    description: 'سيتم حذف جميع السور الصوتية المخزّنة محليًا لتفريغ المساحة.',
+                    confirmLabel: 'حذف الكل',
+                  })}
+                >
+                  حذف الكل
+                </button>
               )}
             </div>
             {savedAudioEntries.length > 0 && (
@@ -599,8 +764,54 @@ export default function Settings() {
           </div>
         </section>
 
-        {/* 7. Permissions */}
-        <section className="settings-card settings-card-wide surface" aria-labelledby="settings-permissions">
+        {/* 7. Backup & Diagnostics */}
+        <section className="settings-card surface" aria-labelledby="settings-backup">
+          <div className="settings-card-head">
+            <span className="settings-card-icon"><Database size={17} /></span>
+            <div>
+              <h2 id="settings-backup">النسخ الاحتياطي والتشخيصات</h2>
+            </div>
+          </div>
+
+          <p className="settings-subnote">
+            احفظ نسخة كاملة من مفضلتك، ملاحظاتك على الآيات، الختمة، متتبع العبادات، وإعداداتك في ملف JSON، أو استعدها على أي جهاز.
+          </p>
+
+          <div className="settings-actions-inline">
+            <button type="button" className="button button-primary button-compact" onClick={handleExportBackup}>
+              <Download size={14} /> تصدير نسخة احتياطية
+            </button>
+            <button type="button" className="button button-secondary button-compact" onClick={() => fileInputRef.current?.click()}>
+              <Upload size={14} /> استعادة من ملف
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="اختيار ملف نسخة احتياطية"
+              onChange={handlePickImportFile}
+            />
+          </div>
+
+          <div className="offline-capabilities">
+            <span>
+              <HardDrive size={14} /> المساحة المستخدمة: {storageInfo ? `${formatBytesArabic(storageInfo.usage)} من ${formatBytesArabic(storageInfo.quota)}` : 'غير متاحة في المتصفح'}
+            </span>
+            <span>
+              <RefreshCw size={14} /> وضع العمل الخلفي (PWA): {swActive ? 'نشط ومثبّت' : 'غير مسجّل بعد'}
+            </span>
+          </div>
+
+          {swUpdateAvailable && (
+            <button type="button" className="button button-primary button-compact" onClick={applyAppUpdate}>
+              <RefreshCw size={14} /> يتوفر تحديث جديد — تطبيق التحديث الآن
+            </button>
+          )}
+        </section>
+
+        {/* 8. Permissions */}
+        <section className="settings-card surface" aria-labelledby="settings-permissions">
           <div className="settings-card-head">
             <span className="settings-card-icon"><ShieldCheck size={17} /></span>
             <div>
@@ -663,7 +874,7 @@ export default function Settings() {
           </div>
         </section>
 
-        {/* 8. App Install */}
+        {/* 9. App Install */}
         <div id="install-app" className="settings-card-wide">
           <InstallAppCard compact />
         </div>
