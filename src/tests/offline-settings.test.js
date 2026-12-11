@@ -39,6 +39,8 @@ describe('settings normalization & validation', () => {
     });
     expect(normalized.adhkarReminders.evening).toEqual({ enabled: true, time: '17:45' });
     expect(normalized.autoCalculateOffline).toBe(false);
+    expect(normalized.khatmahReminder).toEqual(DEFAULT_SETTINGS.khatmahReminder);
+    expect(normalized.fridayReminder).toEqual(DEFAULT_SETTINGS.fridayReminder);
   });
 
   it('validates 24-hour clock format strings strictly', () => {

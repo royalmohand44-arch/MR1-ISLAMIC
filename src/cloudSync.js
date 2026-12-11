@@ -1,7 +1,16 @@
 import { supabase } from './supabase';
 import {
-  normalizeDhikrProgress, normalizeFavorites, normalizeKhatmah, normalizeLastRead,
-  normalizePrayerMethod, normalizeTasbih, normalizeTracker,
+  DEFAULT_TASBIH,
+  normalizeAyahNotes,
+  normalizeDeletedFavorites,
+  normalizeDhikrProgress,
+  normalizeFavorites,
+  normalizeKhatmah,
+  normalizeLastRead,
+  normalizePrayerMethod,
+  normalizeTasbih,
+  normalizeTimestamp,
+  normalizeTracker,
 } from './persistedState';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
 import { validStoredCity } from './cities';
@@ -34,18 +43,90 @@ export function translateAuthError(error) {
   return 'تعذّر إتمام الطلب حاليًا؛ يمكنك المحاولة مرة أخرى أو المتابعة كضيف.';
 }
 
-export function mergeFavorites(localList, remoteList, chapters, categories) {
+export function mergeTombstones(localDeleted, remoteDeleted) {
+  const local = normalizeDeletedFavorites(localDeleted);
+  const remote = normalizeDeletedFavorites(remoteDeleted);
+  const merged = { ...remote };
+  for (const [key, ts] of Object.entries(local)) {
+    merged[key] = Math.max(merged[key] || 0, ts);
+  }
+  const entries = Object.entries(merged).sort((a, b) => b[1] - a[1]).slice(0, 250);
+  return Object.fromEntries(entries);
+}
+
+export function mergeFavorites(localList, remoteList, chapters, categories, tombstones = {}) {
   const safeRemote = normalizeFavorites(remoteList, chapters, categories);
   const safeLocal = normalizeFavorites(localList, chapters, categories);
-  return normalizeFavorites([...safeRemote, ...safeLocal], chapters, categories);
+  const cleanTombstones = normalizeDeletedFavorites(tombstones);
+  const byKey = new Map();
+
+  for (const item of [...safeRemote, ...safeLocal]) {
+    const existing = byKey.get(item.key);
+    const deletedAt = cleanTombstones[item.key] || 0;
+    const itemTs = normalizeTimestamp(item.addedAt);
+    if (deletedAt && (!itemTs || deletedAt >= itemTs)) {
+      byKey.delete(item.key);
+      continue;
+    }
+    if (!existing) {
+      byKey.set(item.key, item);
+    } else {
+      const prevTs = normalizeTimestamp(existing.addedAt);
+      if (itemTs >= prevTs) byKey.set(item.key, item);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+export function mergeAyahNotes(localNotes, remoteNotes, chapters) {
+  const local = normalizeAyahNotes(localNotes, chapters);
+  const remote = normalizeAyahNotes(remoteNotes, chapters);
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+  const merged = {};
+  for (const key of keys) {
+    const l = local[key];
+    const r = remote[key];
+    if (!l) merged[key] = r;
+    else if (!r) merged[key] = l;
+    else merged[key] = (l.updatedAt || 0) >= (r.updatedAt || 0) ? l : r;
+  }
+  return merged;
 }
 
 export function mergeTasbih(localValue, remoteValue) {
   const local = normalizeTasbih(localValue);
   const remote = normalizeTasbih(remoteValue);
+  const localTs = normalizeTimestamp(local.updatedAt);
+  const remoteTs = normalizeTimestamp(remote.updatedAt);
+
+  if (localTs && remoteTs) {
+    return remoteTs > localTs ? remote : local;
+  }
+  if (localTs && !remoteTs) {
+    if (remote.count === 0) return local;
+    return local.count >= remote.count ? local : remote;
+  }
+  if (remoteTs && !localTs) {
+    if (local.count === 0) return remote;
+    return remote.count >= local.count ? remote : local;
+  }
+
   if (remote.count === 0 && local.count > 0) return local;
   if (local.count > remote.count && local.phrase === remote.phrase) return local;
   return remote;
+}
+
+export function mergeLastRead(localLastRead, remoteLastRead, chapters) {
+  const cleanLocal = normalizeLastRead(localLastRead, chapters);
+  const cleanRemote = normalizeLastRead(remoteLastRead, chapters);
+  if (!cleanLocal) return cleanRemote;
+  if (!cleanRemote) return cleanLocal;
+  const localTs = normalizeTimestamp(cleanLocal.updatedAt);
+  const remoteTs = normalizeTimestamp(cleanRemote.updatedAt);
+  if (localTs || remoteTs) {
+    return localTs > remoteTs ? cleanLocal : cleanRemote;
+  }
+  return cleanRemote;
 }
 
 export function mergeDhikrProgress(localValue, remoteValue, today = localDayKey()) {
@@ -54,53 +135,99 @@ export function mergeDhikrProgress(localValue, remoteValue, today = localDayKey(
   if (local.date !== today && remote.date !== today) return { date: today, values: {} };
   if (local.date !== today) return remote;
   if (remote.date !== today) return local;
-  const merged = { ...remote.values };
-  for (const [key, count] of Object.entries(local.values)) {
-    merged[key] = Math.max(merged[key] || 0, count);
+  const keys = new Set([...Object.keys(local.values), ...Object.keys(remote.values)]);
+  const merged = {};
+  const localTs = normalizeTimestamp(local.updatedAt);
+  const remoteTs = normalizeTimestamp(remote.updatedAt);
+
+  for (const key of keys) {
+    const lVal = local.values[key];
+    const rVal = remote.values[key];
+    if (lVal === undefined) merged[key] = rVal;
+    else if (rVal === undefined) merged[key] = lVal;
+    else if (localTs && remoteTs && localTs !== remoteTs) {
+      if (localTs > remoteTs && lVal === 0 && rVal > 0) merged[key] = 0;
+      else if (remoteTs > localTs && rVal === 0 && lVal > 0) merged[key] = 0;
+      else merged[key] = Math.max(lVal, rVal);
+    } else {
+      merged[key] = Math.max(lVal, rVal);
+    }
   }
-  return { date: today, values: merged };
+  const latestTs = Math.max(localTs, remoteTs);
+  return latestTs ? { date: today, values: merged, updatedAt: latestTs } : { date: today, values: merged };
 }
 
 export function mergeTracker(localValue, remoteValue) {
   const local = normalizeTracker(localValue);
   const remote = normalizeTracker(remoteValue);
-  const days = { ...remote.days };
-  for (const [dayKey, entry] of Object.entries(local.days)) {
-    if (!days[dayKey]) {
-      days[dayKey] = entry;
+  const days = new Set([...Object.keys(local.days), ...Object.keys(remote.days)]);
+  const mergedDays = {};
+  for (const dayKey of days) {
+    const l = local.days[dayKey];
+    const r = remote.days[dayKey];
+    if (!l) {
+      mergedDays[dayKey] = r;
       continue;
     }
-    const rEntry = days[dayKey];
-    const prayers = {};
-    for (const p of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
-      prayers[p] = entry.prayers?.[p] || rEntry.prayers?.[p] || '';
+    if (!r) {
+      mergedDays[dayKey] = l;
+      continue;
     }
-    days[dayKey] = {
-      prayers,
-      sunan: Boolean(entry.sunan || rEntry.sunan),
-      duha: Boolean(entry.duha || rEntry.duha),
-      witr: Boolean(entry.witr || rEntry.witr),
-      morningAdhkar: Boolean(entry.morningAdhkar || rEntry.morningAdhkar),
-      eveningAdhkar: Boolean(entry.eveningAdhkar || rEntry.eveningAdhkar),
-      quranWird: Boolean(entry.quranWird || rEntry.quranWird),
-    };
+    const lTs = normalizeTimestamp(l.updatedAt);
+    const rTs = normalizeTimestamp(r.updatedAt);
+    if (lTs && rTs) {
+      mergedDays[dayKey] = lTs >= rTs ? l : r;
+    } else {
+      const prayers = {};
+      for (const p of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+        prayers[p] = l.prayers?.[p] || r.prayers?.[p] || '';
+      }
+      const ts = Math.max(lTs, rTs);
+      mergedDays[dayKey] = {
+        prayers,
+        sunan: Boolean(l.sunan || r.sunan),
+        duha: Boolean(l.duha || r.duha),
+        witr: Boolean(l.witr || r.witr),
+        morningAdhkar: Boolean(l.morningAdhkar || r.morningAdhkar),
+        eveningAdhkar: Boolean(l.eveningAdhkar || r.eveningAdhkar),
+        quranWird: Boolean(l.quranWird || r.quranWird),
+        ...(ts ? { updatedAt: ts } : {}),
+      };
+    }
   }
-  return { days };
+  return { days: mergedDays };
 }
 
 export function mergeKhatmah(localValue, remoteValue) {
   const local = normalizeKhatmah(localValue);
   const remote = normalizeKhatmah(remoteValue);
-  if (!remote.active && local.active) return local;
-  if (!local.active && remote.active) return remote;
-  const completedDays = { ...remote.completedDays };
-  for (const [dayKey, val] of Object.entries(local.completedDays || {})) {
-    completedDays[dayKey] = Math.max(completedDays[dayKey] || 0, val);
+  const localTs = normalizeTimestamp(local.updatedAt);
+  const remoteTs = normalizeTimestamp(remote.updatedAt);
+
+  const completedDays = { ...local.completedDays };
+  for (const [k, v] of Object.entries(remote.completedDays || {})) {
+    completedDays[k] = Math.max(completedDays[k] || 0, Number(v) || 0);
   }
+  const historyMap = new Map();
+  for (const item of [...(remote.history || []), ...(local.history || [])]) {
+    historyMap.set(item.id, item);
+  }
+  const history = Array.from(historyMap.values()).slice(0, 20);
+
+  if (localTs && remoteTs) {
+    const winner = localTs >= remoteTs ? local : remote;
+    return { ...winner, completedDays, history, updatedAt: Math.max(localTs, remoteTs) };
+  }
+  if (!local.active && !remote.active) return { ...local, completedDays, history };
+  if (local.active && !remote.active) return { ...local, completedDays, history };
+  if (!local.active && remote.active) return { ...remote, completedDays, history };
+
   return {
     ...remote,
     currentPage: Math.max(local.currentPage || 1, remote.currentPage || 1),
     completedDays,
+    history,
+    ...(Math.max(localTs, remoteTs) ? { updatedAt: Math.max(localTs, remoteTs) } : {}),
   };
 }
 
@@ -109,31 +236,55 @@ export function mergeUserState({ local, remote, chapters, categories, today = lo
   const remoteSettingsRaw = r.settings && typeof r.settings === 'object' ? { ...r.settings } : {};
   const remoteExtras = remoteSettingsRaw._extras || {};
   delete remoteSettingsRaw._extras;
+  const localSyncMeta = local.syncMeta || {};
 
-  const favorites = mergeFavorites(local.favorites, r.favorites, chapters, categories);
-  const remoteLastRead = normalizeLastRead(r.last_read, chapters);
-  const localLastRead = normalizeLastRead(local.lastRead, chapters);
-  const lastRead = remoteLastRead || localLastRead;
+  const deletedFavorites = mergeTombstones(local.deletedFavorites, remoteExtras.deletedFavorites);
+  const favorites = mergeFavorites(local.favorites, r.favorites, chapters, categories, deletedFavorites);
+  const ayahNotes = mergeAyahNotes(local.ayahNotes, remoteExtras.ayahNotes, chapters);
+  const lastRead = mergeLastRead(local.lastRead, r.last_read, chapters);
   const tasbih = mergeTasbih(local.tasbih, r.tasbih);
   const dhikrProgress = mergeDhikrProgress(local.dhikrProgress, r.dhikr_progress, today);
   const tracker = mergeTracker(local.tracker, remoteExtras.tracker);
   const khatmah = mergeKhatmah(local.khatmah, remoteExtras.khatmah);
-  const settings = normalizeSettings({
-    ...DEFAULT_SETTINGS,
-    ...(local.settings || {}),
-    ...remoteSettingsRaw,
-  });
+
+  const localSettingsTs = normalizeTimestamp(localSyncMeta.settingsUpdatedAt);
+  const remoteSettingsTs = normalizeTimestamp(remoteExtras.settingsUpdatedAt);
+  const settings = normalizeSettings(
+    localSettingsTs && remoteSettingsTs && localSettingsTs > remoteSettingsTs
+      ? { ...DEFAULT_SETTINGS, ...remoteSettingsRaw, ...(local.settings || {}) }
+      : { ...DEFAULT_SETTINGS, ...(local.settings || {}), ...remoteSettingsRaw },
+  );
+
+  const localPrefTs = normalizeTimestamp(localSyncMeta.preferencesUpdatedAt);
+  const remotePrefTs = normalizeTimestamp(remoteExtras.preferencesUpdatedAt);
+  const preferLocalPrefs = localPrefTs > remotePrefTs;
+
   let location = local.location;
-  if (r.prayer_city && typeof r.prayer_city === 'object') {
+  if (!preferLocalPrefs && r.prayer_city && typeof r.prayer_city === 'object') {
     const predefined = CITIES.find((city) => city.id === r.prayer_city.id);
     if (predefined) location = predefined;
     else if (validStoredCity(r.prayer_city, r.prayer_city.id)) location = r.prayer_city;
   }
-  const methodId = r.prayer_method != null
-    ? normalizePrayerMethod(r.prayer_method, METHODS, local.methodId)
-    : local.methodId;
-  const theme = r.theme === 'light' || r.theme === 'dark' ? r.theme : local.theme;
-  return { favorites, lastRead, tasbih, dhikrProgress, tracker, khatmah, settings, location, methodId, theme };
+
+  const methodId = preferLocalPrefs
+    ? normalizePrayerMethod(local.methodId, METHODS)
+    : r.prayer_method != null
+      ? normalizePrayerMethod(r.prayer_method, METHODS)
+      : local.methodId;
+
+  const theme = preferLocalPrefs
+    ? (local.theme === 'light' || local.theme === 'dark' ? local.theme : 'dark')
+    : (r.theme === 'light' || r.theme === 'dark' ? r.theme : local.theme);
+
+  const syncMeta = {
+    settingsUpdatedAt: Math.max(localSettingsTs, remoteSettingsTs),
+    preferencesUpdatedAt: Math.max(localPrefTs, remotePrefTs),
+  };
+
+  return {
+    favorites, deletedFavorites, ayahNotes, lastRead, tasbih, dhikrProgress,
+    tracker, khatmah, settings, location, methodId, theme, syncMeta,
+  };
 }
 
 export async function fetchCloudSnapshot(userId) {
@@ -154,13 +305,17 @@ export async function pushCloudSnapshot(userId, snapshot) {
     _extras: {
       tracker: snapshot.tracker || { days: {} },
       khatmah: snapshot.khatmah || {},
+      deletedFavorites: snapshot.deletedFavorites || {},
+      ayahNotes: snapshot.ayahNotes || {},
+      settingsUpdatedAt: snapshot.syncMeta?.settingsUpdatedAt || Date.now(),
+      preferencesUpdatedAt: snapshot.syncMeta?.preferencesUpdatedAt || Date.now(),
     },
   };
   const payload = {
     user_id: userId,
     favorites: snapshot.favorites || [],
     last_read: snapshot.lastRead || null,
-    tasbih: snapshot.tasbih || {},
+    tasbih: snapshot.tasbih || DEFAULT_TASBIH,
     dhikr_progress: snapshot.dhikrProgress || {},
     settings: settingsPayload,
     ...(cityToSave ? { prayer_city: cityToSave } : {}),

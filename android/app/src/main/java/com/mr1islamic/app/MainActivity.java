@@ -68,7 +68,7 @@ public class MainActivity extends BridgeActivity {
     private void applySystemBars(boolean isDark) {
         Window window = getWindow();
         if (window == null) return;
-        int bgColor = isDark ? Color.parseColor("#151517") : Color.parseColor("#FAF6EB");
+        int bgColor = isDark ? Color.parseColor("#0E1412") : Color.parseColor("#F6F4EC");
         WindowCompat.setDecorFitsSystemWindows(window, false);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
@@ -202,6 +202,10 @@ public class MainActivity extends BridgeActivity {
         public void launchAdhanPreviewWithVoice(final String prayerLabel, final String timeLabel, final String locationLabel, final String voiceId, final float volume) {
             runOnUiThread(() -> {
                 Intent intent = new Intent(MainActivity.this, AdhanOverlayActivity.class);
+                String inferredKey = (prayerLabel != null && (prayerLabel.contains("الظهر") || prayerLabel.contains("العصر")))
+                    ? "Dhuhr"
+                    : "Maghrib";
+                intent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_KEY, inferredKey);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_LABEL, prayerLabel);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_TIME_LABEL, timeLabel);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_LOCATION_LABEL, locationLabel);

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ThemeProvider } from './theme';
 import { registerServiceWorker } from './offline';
+import './tokens.css';
 import './styles.css';
 import './liquid.css';
 import './features.css';

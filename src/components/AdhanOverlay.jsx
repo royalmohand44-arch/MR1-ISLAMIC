@@ -3,6 +3,15 @@ import { Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../store';
 import { formatTime } from '../lib';
 
+export function resolveAdhanImage(prayerKey = '', prayerLabel = '') {
+  const key = String(prayerKey || '').toLowerCase();
+  const label = String(prayerLabel || '');
+  if (key === 'dhuhr' || key === 'asr' || /الظهر|العصر/.test(label)) {
+    return '/images/adhan-day.webp';
+  }
+  return '/images/adhan-night.webp';
+}
+
 export default function AdhanOverlay() {
   const { adhanOverlay, adhanPlaying, dismissAdhanOverlay, location, hijriDate, stopAdhan } = useApp();
   const [clock, setClock] = useState(() => new Date());
@@ -24,10 +33,12 @@ export default function AdhanOverlay() {
   if (!adhanOverlay) return null;
 
   const hhmm = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+  const bgImage = resolveAdhanImage(adhanOverlay.prayerKey, adhanOverlay.prayerLabel);
+  const isDay = bgImage.endsWith('adhan-day.webp');
 
   return (
-    <div className="adhan-overlay" role="dialog" aria-modal="true" aria-labelledby="adhan-overlay-title">
-      <img className="adhan-overlay-photo" src="/images/adhan-mosque.webp" alt="" aria-hidden="true" />
+    <div className={`adhan-overlay ${isDay ? 'is-day' : 'is-night'}`} role="dialog" aria-modal="true" aria-labelledby="adhan-overlay-title">
+      <img className="adhan-overlay-photo" src={bgImage} alt="" aria-hidden="true" />
       <div className="adhan-overlay-scrim" aria-hidden="true" />
       <div className="adhan-overlay-inner">
         <header className="adhan-overlay-head">

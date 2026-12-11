@@ -80,4 +80,65 @@ describe('account sync and auth helpers', () => {
     expect(merged.methodId).toBe(4);
     expect(merged.theme).toBe('light');
   });
+
+  it('respects deletedFavorites tombstones and merges ayahNotes, tracker, and khatmahHistory', () => {
+    const merged = mergeUserState({
+      local: {
+        favorites: [{ key: 'surah-1', type: 'surah', surah: 1, updatedAt: '2026-12-01T10:00:00.000Z' }],
+        deletedFavorites: { 'ayah-2-255': '2026-12-05T12:00:00.000Z' },
+        ayahNotes: {
+          '1:1': { text: 'ملاحظة محلية أحدث', updatedAt: '2026-12-05T14:00:00.000Z' },
+          '2:2': { text: 'تأمل', updatedAt: '2026-12-05T10:00:00.000Z' },
+        },
+        khatmah: { history: [{ id: 'k1', totalDays: 30, startPage: 1, endPage: 604, completedAt: '2026-11-30T20:00:00.000Z' }] },
+        tracker: { days: { '2026-12-05': { prayers: { Fajr: 'jamaah', Dhuhr: '', Asr: '', Maghrib: '', Isha: '' }, sunan: true } } },
+        settings: { quranFontSize: 34 },
+        syncMeta: {
+          settingsUpdatedAt: '2026-12-05T15:00:00.000Z',
+          preferencesUpdatedAt: '2026-12-05T15:00:00.000Z',
+        },
+        location: { id: 'cairo', label: 'القاهرة', latitude: 30.0444, longitude: 31.2357, timeZone: 'Africa/Cairo' },
+        methodId: 5,
+        theme: 'dark',
+      },
+      remote: {
+        favorites: [
+          { key: 'ayah-2-255', type: 'ayah', surah: 2, ayah: 255, updatedAt: '2026-12-04T12:00:00.000Z' },
+          { key: 'surah-36', type: 'surah', surah: 36, updatedAt: '2026-12-05T09:00:00.000Z' },
+        ],
+        settings: {
+          quranFontSize: 28,
+          _extras: {
+            deletedFavorites: {},
+            ayahNotes: { '1:1': { text: 'ملاحظة سحابية أقدم', updatedAt: '2026-12-05T08:00:00.000Z' }, '3:1': { text: 'سورة آل عمران', updatedAt: '2026-12-05T09:00:00.000Z' } },
+            khatmah: { history: [{ id: 'k2', totalDays: 15, startPage: 1, endPage: 604, completedAt: '2026-12-02T20:00:00.000Z' }] },
+            tracker: { days: { '2026-12-05': { prayers: { Fajr: '', Dhuhr: 'ontime', Asr: '', Maghrib: '', Isha: '' }, duha: true } } },
+            settingsUpdatedAt: '2026-12-04T10:00:00.000Z',
+            preferencesUpdatedAt: '2026-12-04T10:00:00.000Z',
+          },
+        },
+        prayer_city: { id: 'makkah', label: 'مكة المكرمة', latitude: 21.3891, longitude: 39.8579, timeZone: 'Asia/Riyadh' },
+        prayer_method: 4,
+        theme: 'light',
+      },
+      chapters,
+      categories: adhkar,
+      today: '2026-12-05',
+    });
+
+    // ayah-2-255 was deleted AFTER remote added it, so tombstone keeps it deleted
+    expect(merged.favorites.map((item) => item.key)).toEqual(['surah-36', 'surah-1']);
+    expect(merged.ayahNotes['1:1'].text).toBe('ملاحظة محلية أحدث');
+    expect(merged.ayahNotes['3:1'].text).toBe('سورة آل عمران');
+    expect(merged.khatmah.history.map((h) => h.id)).toEqual(['k2', 'k1']);
+    expect(merged.tracker.days['2026-12-05'].prayers.Fajr).toBe('jamaah');
+    expect(merged.tracker.days['2026-12-05'].prayers.Dhuhr).toBe('ontime');
+    expect(merged.tracker.days['2026-12-05'].sunan).toBe(true);
+    expect(merged.tracker.days['2026-12-05'].duha).toBe(true);
+    // Local settings & preferences are newer by timestamp
+    expect(merged.settings.quranFontSize).toBe(34);
+    expect(merged.location.id).toBe('cairo');
+    expect(merged.methodId).toBe(5);
+    expect(merged.theme).toBe('dark');
+  });
 });

@@ -81,6 +81,8 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         }
 
         try {
+            String prayerKey = intent.getStringExtra(AdhanOverlayActivity.EXTRA_PRAYER_KEY);
+            if (prayerKey == null) prayerKey = "";
             String prayerLabel = intent.getStringExtra(AdhanOverlayActivity.EXTRA_PRAYER_LABEL);
             if (prayerLabel == null || prayerLabel.isEmpty()) prayerLabel = "الصلاة";
             String timeLabel = intent.getStringExtra(AdhanOverlayActivity.EXTRA_TIME_LABEL);
@@ -105,6 +107,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                     | Intent.FLAG_ACTIVITY_CLEAR_TOP
                     | Intent.FLAG_ACTIVITY_SINGLE_TOP
             );
+            overlayIntent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_KEY, prayerKey);
             overlayIntent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_LABEL, prayerLabel);
             overlayIntent.putExtra(AdhanOverlayActivity.EXTRA_TIME_LABEL, timeLabel);
             overlayIntent.putExtra(AdhanOverlayActivity.EXTRA_LOCATION_LABEL, locationLabel);
@@ -124,7 +127,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, FULLSCREEN_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_mr1)
-                .setColor(0xFF2F4B3E)
+                .setColor(0xFF154734)
                 .setContentTitle("حان الآن موعد صلاة " + prayerLabel)
                 .setContentText("حيّ على الصلاة — " + locationLabel + (timeLabel.isEmpty() ? "" : " (" + timeLabel + ")"))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -329,6 +332,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                             JSONObject item = new JSONObject();
                             item.put("id", alarmId++);
                             item.put("at", prayerMs);
+                            item.put("prayerKey", key);
                             item.put("prayerLabel", label);
                             item.put("timeLabel", time24);
                             item.put("locationLabel", locationLabel);
@@ -456,6 +460,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                 Intent intent = new Intent(context, AdhanAlarmReceiver.class);
                 intent.setAction(ACTION_ADHAN_ALARM);
                 intent.putExtra(AdhanOverlayActivity.EXTRA_NOTIF_ID, id);
+                intent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_KEY, item.optString("prayerKey", ""));
                 intent.putExtra(AdhanOverlayActivity.EXTRA_PRAYER_LABEL, item.optString("prayerLabel", "الصلاة"));
                 intent.putExtra(AdhanOverlayActivity.EXTRA_TIME_LABEL, item.optString("timeLabel", ""));
                 intent.putExtra(AdhanOverlayActivity.EXTRA_LOCATION_LABEL, item.optString("locationLabel", "موقعك الحالي"));

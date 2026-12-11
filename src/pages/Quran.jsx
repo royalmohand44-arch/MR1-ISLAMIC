@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Download, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, BookOpenCheck, BookText, Check, ChevronLeft, ChevronRight, Copy, Download, Headphones, Minus, Pause, Plus, Repeat2, Search, Sparkles, StickyNote, Trash2 } from 'lucide-react';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS, readEditionPreference } from '../editions';
 import { getLocalAsbabNuzul, getLocalTafsirAyah } from '../tafsirLocal';
 import { useApp } from '../store';
@@ -119,6 +119,7 @@ export function QuranReader() {
     chapters, getSurah, lastRead, setLastRead, copyText, notify, reciters,
     selectedReciterId, playSurah, playAyah, track, audioPlaying, toggleAudio, settings, updateSettings,
     online, tafsirOffline, tafsirDownloadProgress, downloadTafsir,
+    ayahNotes, saveAyahNote, deleteAyahNote,
   } = useApp();
   const number = Number(id);
   const chapter = chapters.find((item) => item.id === number);
@@ -129,6 +130,8 @@ export function QuranReader() {
   const [error, setError] = useState(false);
   const [fontSize, setFontSize] = useState(() => settings.quranFontSize || 30);
   const [openTafsir, setOpenTafsir] = useState(null);
+  const [openNoteAyah, setOpenNoteAyah] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
   const [tafsirEdition, setTafsirEdition] = useState(() => readEditionPreference('mr1-tafsir-edition', TAFSIR_EDITIONS, settings.defaultTafsir || 'ar.muyassar'));
   const [translationEdition, setTranslationEdition] = useState(() => readEditionPreference('mr1-translation-edition', TRANSLATION_EDITIONS, settings.defaultTranslation || ''));
   const [tafsirCache, setTafsirCache] = useState({});
@@ -142,7 +145,7 @@ export function QuranReader() {
   const tafsir = TAFSIR_EDITIONS.find((item) => item.id === tafsirEdition) || TAFSIR_EDITIONS[0];
   const translation = TRANSLATION_EDITIONS.find((item) => item.id === translationEdition);
 
-  useEffect(() => { setOpenTafsir(null); }, [number]);
+  useEffect(() => { setOpenTafsir(null); setOpenNoteAyah(null); }, [number]);
   useEffect(() => {
     if (!chapter || openTafsir === null || asbabCache[asbabKey] !== undefined) return undefined;
     let active = true;
@@ -263,10 +266,50 @@ export function QuranReader() {
     {error ? <EmptyState icon={BookOpen} title="تعذّر تحميل السورة" description="تحقق من اتصالك وأعد المحاولة."/> : !verses ? <div className="loading-panel">جارٍ تحميل آيات السورة...</div> : <div className="verse-list">{verses.map((verse) => {
       const marked = lastRead?.surah === number && lastRead?.ayah === verse.verse;
       const isPlayingAyah = audioPlaying && track?.kind === 'ayah-single' && track?.surah === number && track?.ayah === verse.verse;
+      const noteKey = `${number}:${verse.verse}`;
+      const existingNote = ayahNotes?.[noteKey]?.text || '';
+      const editingNote = openNoteAyah === verse.verse;
       return <article className={`ayah-card surface ${marked ? 'ayah-marked' : ''}`} id={`ayah-${verse.verse}`} key={verse.verse}>
-        <div className="ayah-meta"><SurahNumber number={verse.verse}/><div className="ayah-actions"><button aria-label={`استماع للآية ${toArabic(verse.verse)}`} title="استماع للآية" onClick={() => isPlayingAyah ? toggleAudio() : playAyah(number, verse.verse)}>{isPlayingAyah ? <Pause size={16}/> : <Headphones size={16}/>}</button><button aria-label={`تفسير الآية ${toArabic(verse.verse)}`} aria-expanded={openTafsir === verse.verse} title="تفسير الآية" onClick={() => showTafsir(verse.verse)}><BookText size={17}/></button><Link to={`/memorize?surah=${number}&from=${verse.verse}&to=${verse.verse}`} aria-label={`تكرار الآية ${toArabic(verse.verse)}`} title="تكرار الآية"><Repeat2 size={17}/></Link><button aria-label={`نسخ الآية ${toArabic(verse.verse)}`} title="نسخ الآية" onClick={() => copyText(`${verse.text} ۝ ${toArabic(verse.verse)} — سورة ${chapter.name}`)}><Copy size={16}/></button><button className={marked ? 'marked' : ''} aria-label="حفظ موضع القراءة" title="حفظ موضع القراءة" onClick={() => { setLastRead({ surah: number, ayah: verse.verse }); notify('تم حفظ موضع قراءتك'); }}>{marked ? <Check size={17}/> : <BookOpenCheck size={17}/>}</button><FavoriteButton favorite={{ key: `ayah-${number}-${verse.verse}`, type: 'ayah', surah: number, ayah: verse.verse }}/></div></div>
+        <div className="ayah-meta"><SurahNumber number={verse.verse}/><div className="ayah-actions"><button aria-label={`استماع للآية ${toArabic(verse.verse)}`} title="استماع للآية" onClick={() => isPlayingAyah ? toggleAudio() : playAyah(number, verse.verse)}>{isPlayingAyah ? <Pause size={16}/> : <Headphones size={16}/>}</button><button aria-label={`تفسير الآية ${toArabic(verse.verse)}`} aria-expanded={openTafsir === verse.verse} title="تفسير الآية" onClick={() => showTafsir(verse.verse)}><BookText size={17}/></button><button className={existingNote || editingNote ? 'marked' : ''} aria-label={`ملاحظة وتدبّر على الآية ${toArabic(verse.verse)}`} aria-expanded={editingNote} title="ملاحظة وتدبّر" onClick={() => {
+          if (editingNote) setOpenNoteAyah(null);
+          else { setOpenNoteAyah(verse.verse); setNoteDraft(existingNote); }
+        }}><StickyNote size={16}/></button><Link to={`/memorize?surah=${number}&from=${verse.verse}&to=${verse.verse}`} aria-label={`تكرار الآية ${toArabic(verse.verse)}`} title="تكرار الآية"><Repeat2 size={17}/></Link><button aria-label={`نسخ الآية ${toArabic(verse.verse)}`} title="نسخ الآية" onClick={() => copyText(`${verse.text} ۝ ${toArabic(verse.verse)} — سورة ${chapter.name}`)}><Copy size={16}/></button><button className={marked ? 'marked' : ''} aria-label="حفظ موضع القراءة" title="حفظ موضع القراءة" onClick={() => { setLastRead({ surah: number, ayah: verse.verse }); notify('تم حفظ موضع قراءتك'); }}>{marked ? <Check size={17}/> : <BookOpenCheck size={17}/>}</button><FavoriteButton favorite={{ key: `ayah-${number}-${verse.verse}`, type: 'ayah', surah: number, ayah: verse.verse }}/></div></div>
         <p className="ayah-text quran-text" style={{ fontSize: `${fontSize}px` }}>{verse.text} <span className="ayah-end">﴿{toArabic(verse.verse)}﴾</span></p>
         {translation && translationCache[translationKey]?.status === 'success' && <p className="ayah-translation" lang={translation.lang} dir={translation.dir}>{translationCache[translationKey].verses[verse.verse - 1]}</p>}
+        {existingNote && !editingNote && (
+          <div className="ayah-note-box">
+            <div><StickyNote size={14}/> <strong>تدبّرك على الآية</strong></div>
+            <p>{existingNote}</p>
+            <button type="button" className="text-button" onClick={() => { setOpenNoteAyah(verse.verse); setNoteDraft(existingNote); }}>تعديل الملاحظة</button>
+          </div>
+        )}
+        {editingNote && (
+          <form className="ayah-note-editor" onSubmit={(e) => {
+            e.preventDefault();
+            saveAyahNote(number, verse.verse, noteDraft);
+            setOpenNoteAyah(null);
+          }}>
+            <label>
+              <span>أضف ملاحظة أو تدبّرًا على الآية {toArabic(verse.verse)}</span>
+              <textarea
+                rows={3}
+                maxLength={800}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="اكتب خاطرة أو معنى استوقفك..."
+              />
+            </label>
+            <div className="ayah-note-actions">
+              <button type="submit" className="button button-primary button-compact">حفظ الملاحظة</button>
+              <button type="button" className="button button-secondary button-compact" onClick={() => setOpenNoteAyah(null)}>إلغاء</button>
+              {existingNote && (
+                <button type="button" className="button button-secondary button-compact" onClick={() => { deleteAyahNote(number, verse.verse); setOpenNoteAyah(null); }}>
+                  <Trash2 size={13}/> حذف
+                </button>
+              )}
+            </div>
+          </form>
+        )}
         {openTafsir === verse.verse && <div className="tafsir-panel"><div className="tafsir-heading"><BookText size={16}/><strong>{tafsir.label}</strong><span>{tafsir.id === 'ar.muyassar' ? 'محلي · يعمل بدون إنترنت' : tafsir.author}</span></div><label className="tafsir-select">اختر التفسير<select aria-label="اختر التفسير" value={tafsirEdition} onChange={(event) => { const val = event.target.value; setTafsirEdition(val); updateSettings({ defaultTafsir: val }); }}>{TAFSIR_EDITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><div className="tafsir-body" aria-live="polite">{tafsirCache[tafsirKey]?.status === 'success' ? <p>{tafsirCache[tafsirKey].text}</p> : tafsirCache[tafsirKey]?.status === 'error' ? <p>تعذّر تحميل التفسير. تحقق من اتصالك بالإنترنت. <button onClick={() => setTafsirRetry((value) => value + 1)}>إعادة المحاولة</button></p> : <p>جارٍ تحميل التفسير...</p>}{asbabCache[asbabKey] && <p className="asbab-box"><strong>سبب النزول:</strong> {asbabCache[asbabKey]}</p>}</div></div>}
       </article>;
     })}</div>}

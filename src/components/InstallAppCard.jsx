@@ -6,7 +6,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { useApp } from '../store';
 import {
-  ANDROID_APK_URL, detectInstallPlatform, IOS_IPA_URL, isIosSafari,
+  ANDROID_DEBUG_APK_URL, detectInstallPlatform, IOS_IPA_URL, isIosSafari, MOBILE_RELEASES_URL,
 } from '../install';
 
 export default function InstallAppCard({ variant = 'card', showPageLink = false }) {
@@ -92,23 +92,31 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
       {platform === 'android' ? (
         <div className="install-panel" role="tabpanel" aria-labelledby="install-tab-android">
           <div className="install-highlights">
-            <span><CheckCircle2 size={15} aria-hidden="true"/> ملف APK جاهز وموقّع للتثبيت المباشر</span>
+            <span><CheckCircle2 size={15} aria-hidden="true"/> حزمة APK تجريبية متاحة للتحميل المباشر أو عبر GitHub Releases</span>
             <span><CheckCircle2 size={15} aria-hidden="true"/> المصحف ٦٠٤ صفحة والأذكار والأذان أوفلاين</span>
             <span><CheckCircle2 size={15} aria-hidden="true"/> مزامنة تلقائية لحسابك عبر الويب والجوال</span>
           </div>
 
           <div className="install-actions">
             <a
-              href={ANDROID_APK_URL}
-              download="MR1-Islamic.apk"
+              href={ANDROID_DEBUG_APK_URL}
+              download="MR1-Islamic-debug.apk"
               className="button button-primary"
             >
-              <Download size={17} aria-hidden="true"/> تحميل تطبيق الأندرويد (APK)
+              <Download size={17} aria-hidden="true"/> تحميل APK تجريبي (Android)
             </a>
             <button type="button" className="button button-secondary" onClick={handlePwaInstall}>
               <PlusSquare size={17} aria-hidden="true"/>
               {canPromptPwaInstall ? 'تثبيت فوري كتطبيق ويب (PWA)' : 'تثبيت عبر المتصفح (PWA)'}
             </button>
+            <a
+              href={MOBILE_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="subtle-link"
+            >
+              إصدارات التوقيع الرسمي (Releases) ←
+            </a>
             {showPageLink && (
               <Link to="/install" className="subtle-link">تفاصيل التثبيت للجميع ←</Link>
             )}
@@ -118,20 +126,20 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
             <ol className="install-steps">
               <li>من متصفح Chrome على أندرويد اضغط قائمة المتصفح (<strong>⋮</strong>).</li>
               <li>اختر <strong>«تثبيت التطبيق»</strong> أو <strong>«الإضافة إلى الشاشة الرئيسية»</strong>.</li>
-              <li>أو اضغط زر <strong>«تحميل تطبيق الأندرويد (APK)»</strong> بالأعلى لتثبيت التطبيق الكامل مباشرة.</li>
+              <li>أو اضغط زر <strong>«تحميل APK تجريبي»</strong> بالأعلى لتثبيت التطبيق الكامل مباشرة.</li>
             </ol>
           )}
 
           <p className="install-note">
-            الحزمة موقّعة بصيغة Release رسمية (<code>MR1-Islamic.apk</code>). إذا عرض المتصفح رسالته المعتادة للملفات خارج المتجر («قد يكون الملف ضارًا»)، اختر <strong>تنزيل على أي حال</strong> ثم <strong>تثبيت</strong> (احذف أي نسخة تجربة سابقة قبل التثبيت)، أو ثبّته فورًا عبر زر <strong>PWA</strong> دون رسائل.
+            الحزمة المباشرة هي نسخة اختبار (<code>MR1-Islamic-debug.apk</code>) وتتوفر النسخة الموقّعة للمتجر عبر صفحة <strong>Releases</strong> فور توفر مفاتيح التوقيع. عند التثبيت خارج المتجر قد يعرض النظام تنبيهه المعتاد — احذف أي نسخة أقدم قبل التثبيت، أو ثبّته فورًا عبر زر <strong>PWA</strong> دون تنبيهات.
           </p>
         </div>
       ) : (
         <div className="install-panel" role="tabpanel" aria-labelledby="install-tab-ios">
           <div className="install-highlights">
-            <span><CheckCircle2 size={15} aria-hidden="true"/> تثبيت فوري معتمد على iPhone وiPad من Safari</span>
+            <span><CheckCircle2 size={15} aria-hidden="true"/> التثبيت عبر Safari (PWA) هو الخيار الرسمي والفوري لـ iPhone وiPad</span>
             <span><CheckCircle2 size={15} aria-hidden="true"/> شاشة كاملة وأيقونة مستقلة وعمل دون إنترنت</span>
-            <span><CheckCircle2 size={15} aria-hidden="true"/> مزامنة تلقائية لحسابك مع نسخة الويب والأندرويد</span>
+            <span><CheckCircle2 size={15} aria-hidden="true"/> حزمة .ipa غير موقّعة (تحتاج AltStore/Sideloadly)</span>
           </div>
 
           <ol className="install-steps">
@@ -158,7 +166,7 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
               download="MR1-Islamic-iOS-unsigned.ipa"
               className="button button-secondary"
             >
-              <Download size={17} aria-hidden="true"/> تحميل حزمة iOS (.ipa)
+              <Download size={17} aria-hidden="true"/> تحميل حزمة iOS غير موقّعة (.ipa)
             </a>
             {showPageLink && (
               <Link to="/install" className="subtle-link">تفاصيل التثبيت للجميع ←</Link>
@@ -166,7 +174,7 @@ export default function InstallAppCard({ variant = 'card', showPageLink = false 
           </div>
 
           <p className="install-note">
-            التثبيت من Safari فوري ومجاني لجميع أجهزة آيفون دون متجر؛ بينما حزمة <code>.ipa</code> مخصّصة للتثبيت الجانبي عبر Xcode أو AltStore أو Sideloadly لعدم وجود شهادة مطوّر Apple مدفوعة.
+            <strong>تنبيه مهم لمستخدمي الآيفون:</strong> التثبيت عبر Safari فوري ومجاني لجميع الأجهزة ولا يتطلب كمبيوتر؛ بينما ملف <code>.ipa</code> المرفق <strong>غير موقّع (Unsigned)</strong> ولا يُثبّت من Safari مباشرة بل عبر أدوات التوقيع الجانبي مثل Xcode أو AltStore أو Sideloadly.
           </p>
         </div>
       )}

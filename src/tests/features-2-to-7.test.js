@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { resolveAdhanImage } from '../components/AdhanOverlay';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../settings';
 import { formatHijri, resolvedAdhkarSchedule, shiftDateForHijri } from '../lib';
@@ -127,5 +128,34 @@ describe('features #2–#7 unit verification', () => {
 
     const asbab = JSON.parse(readFileSync('public/data/asbab-nuzul.json', 'utf8'));
     expect(Object.keys(asbab).length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('maps daytime vs nighttime adhan artwork and keeps mushaf box artwork assets', () => {
+    expect(resolveAdhanImage('Dhuhr', 'الظهر')).toBe('/images/adhan-day.webp');
+    expect(resolveAdhanImage('Asr', 'العصر')).toBe('/images/adhan-day.webp');
+    expect(resolveAdhanImage('', 'صلاة العصر')).toBe('/images/adhan-day.webp');
+    expect(resolveAdhanImage('Maghrib', 'المغرب')).toBe('/images/adhan-night.webp');
+    expect(resolveAdhanImage('Isha', 'العشاء')).toBe('/images/adhan-night.webp');
+    expect(resolveAdhanImage('Fajr', 'الفجر')).toBe('/images/adhan-night.webp');
+
+    const imgAssets = [
+      'public/images/adhan-day.webp',
+      'public/images/adhan-night.webp',
+      'public/images/quran-mushaf-box.webp',
+      'android/app/src/main/res/drawable-nodpi/adhan_day.webp',
+      'android/app/src/main/res/drawable-nodpi/adhan_night.webp',
+    ];
+    for (const img of imgAssets) {
+      expect(existsSync(img), `missing ${img}`).toBe(true);
+      expect(statSync(img).size).toBeGreaterThan(10000);
+    }
+
+    const overlayJava = readFileSync('android/app/src/main/java/com/mr1islamic/app/AdhanOverlayActivity.java', 'utf8');
+    expect(overlayJava).toContain('R.drawable.adhan_day');
+    expect(overlayJava).toContain('R.drawable.adhan_night');
+    expect(overlayJava).toContain('EXTRA_PRAYER_KEY');
+
+    const alarmReceiverJava = readFileSync('android/app/src/main/java/com/mr1islamic/app/AdhanAlarmReceiver.java', 'utf8');
+    expect(alarmReceiverJava).toContain('EXTRA_PRAYER_KEY');
   });
 });

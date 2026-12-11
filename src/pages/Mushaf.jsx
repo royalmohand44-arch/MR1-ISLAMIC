@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, BookOpenCheck, BookText, Bookmark, BookmarkCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Layers, Minus, Pause, Play, Plus, Square, X } from 'lucide-react';
+import { BookOpen, BookOpenCheck, BookText, Bookmark, BookmarkCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Layers, Minus, Pause, Play, Plus, Square, StickyNote, X } from 'lucide-react';
 import { useApp } from '../store';
 import { mushafPages } from '../data';
 import { getHizbIndexRows, getJuzIndexRows, getRubIndexRows, hizbInfoForPage, juzForPage, mushafPageForVerse, versesOnMushafPage } from '../mushaf';
@@ -95,9 +95,12 @@ function AyahActionPopover({ selection, onClose }) {
     chapters, lastRead, setLastRead, isFavorite, toggleFavorite,
     playAyah, track, audioPlaying, toggleAudio, notify, settings,
     online, tafsirOffline, tafsirDownloadProgress, downloadTafsir,
+    ayahNotes, saveAyahNote, deleteAyahNote,
   } = useApp();
   const [tafsirOpen, setTafsirOpen] = useState(false);
   const [asbabOpen, setAsbabOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
   const [edition, setEdition] = useState(settings.defaultTafsir || 'ar.muyassar');
   const [tafsirState, setTafsirState] = useState({ status: 'idle', text: '' });
   const [asbabText, setAsbabText] = useState(null);
@@ -105,10 +108,13 @@ function AyahActionPopover({ selection, onClose }) {
   useEffect(() => {
     setTafsirOpen(false);
     setAsbabOpen(false);
+    setNoteOpen(false);
+    const existing = ayahNotes?.[`${selection.surah}:${selection.ayah}`]?.text || '';
+    setNoteText(existing);
     setTafsirState({ status: 'idle', text: '' });
     setAsbabText(null);
     getLocalAsbabNuzul(selection.surah, selection.ayah).then(setAsbabText).catch(() => {});
-  }, [selection.surah, selection.ayah]);
+  }, [selection.surah, selection.ayah, ayahNotes]);
 
   useEffect(() => {
     if (!tafsirOpen) return undefined;
@@ -152,14 +158,17 @@ function AyahActionPopover({ selection, onClose }) {
       </div>
     </header>
     <div className="mushaf-popover-actions">
-      <button type="button" className={tafsirOpen ? 'active' : ''} aria-expanded={tafsirOpen} onClick={() => { setTafsirOpen((v) => !v); setAsbabOpen(false); }}>
+      <button type="button" className={tafsirOpen ? 'active' : ''} aria-expanded={tafsirOpen} onClick={() => { setTafsirOpen((v) => !v); setAsbabOpen(false); setNoteOpen(false); }}>
         <BookText size={15}/><span>تفسير</span>
       </button>
       {asbabText && (
-        <button type="button" className={asbabOpen ? 'active' : ''} aria-expanded={asbabOpen} onClick={() => { setAsbabOpen((v) => !v); setTafsirOpen(false); }}>
+        <button type="button" className={asbabOpen ? 'active' : ''} aria-expanded={asbabOpen} onClick={() => { setAsbabOpen((v) => !v); setTafsirOpen(false); setNoteOpen(false); }}>
           <Layers size={15}/><span>سبب النزول</span>
         </button>
       )}
+      <button type="button" className={noteOpen || Boolean(ayahNotes?.[`${selection.surah}:${selection.ayah}`]?.text) ? 'active' : ''} aria-expanded={noteOpen} onClick={() => { setNoteOpen((v) => !v); setTafsirOpen(false); setAsbabOpen(false); }}>
+        <StickyNote size={15}/><span>ملاحظة</span>
+      </button>
       <button type="button" className={bookmarked ? 'active' : ''} onClick={() => {
         setLastRead({ surah: selection.surah, ayah: selection.ayah });
         notify('تمت إضافة علامة للرجوع');
@@ -179,6 +188,28 @@ function AyahActionPopover({ selection, onClose }) {
         <Bookmark size={15} fill={savedFavorite ? 'currentColor' : 'none'}/><span>{savedFavorite ? 'محفوظة' : 'حفظ'}</span>
       </button>
     </div>
+    {noteOpen && (
+      <form className="mushaf-popover-tafsir" onSubmit={(e) => {
+        e.preventDefault();
+        saveAyahNote(selection.surah, selection.ayah, noteText);
+        setNoteOpen(false);
+      }}>
+        <textarea
+          rows={2}
+          maxLength={800}
+          value={noteText}
+          onChange={(e) => setNoteText(e.target.value)}
+          placeholder="اكتب ملاحظتك أو تدبّرك على هذه الآية..."
+          style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid var(--mr-line)', background: 'var(--mr-surface)', color: 'var(--mr-ink)' }}
+        />
+        <div className="ayah-note-actions" style={{ marginTop: 8 }}>
+          <button type="submit" className="button button-primary button-compact">حفظ</button>
+          {ayahNotes?.[`${selection.surah}:${selection.ayah}`]?.text && (
+            <button type="button" className="button button-secondary button-compact" onClick={() => { deleteAyahNote(selection.surah, selection.ayah); setNoteOpen(false); }}>حذف</button>
+          )}
+        </div>
+      </form>
+    )}
     {asbabOpen && asbabText && (
       <div className="mushaf-popover-tafsir" aria-live="polite">
         <p className="mushaf-tafsir-text"><strong>سبب النزول:</strong> {asbabText}</p>

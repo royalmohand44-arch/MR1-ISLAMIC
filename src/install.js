@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 
 export const ANDROID_APK_URL = 'https://github.com/royalmohand44-arch/MR1-ISLAMIC/releases/download/mobile-latest/MR1-Islamic.apk';
+export const ANDROID_DEBUG_APK_URL = 'https://github.com/royalmohand44-arch/MR1-ISLAMIC/releases/download/mobile-latest/MR1-Islamic-debug.apk';
 export const IOS_IPA_URL = 'https://github.com/royalmohand44-arch/MR1-ISLAMIC/releases/download/mobile-latest/MR1-Islamic-iOS-unsigned.ipa';
 export const MOBILE_RELEASES_URL = 'https://github.com/royalmohand44-arch/MR1-ISLAMIC/releases/tag/mobile-latest';
 
