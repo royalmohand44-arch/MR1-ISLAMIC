@@ -11,7 +11,7 @@ function applyTheme(theme) {
   const isDark = theme !== 'light';
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#151517' : '#faf6eb');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#0E1412' : '#F6F4EC');
   try {
     window.Mr1SystemBars?.setTheme?.(isDark);
   } catch { /* running outside native Android wrapper */ }

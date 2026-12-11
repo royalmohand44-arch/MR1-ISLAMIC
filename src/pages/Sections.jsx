@@ -8,17 +8,17 @@ import {
 import { GlobalSearch, ThemeToggle } from '../components/UI';
 
 const sectionCards = [
-  { to: '/quran', label: 'فهرس السور', icon: BookOpen, image: '/images/section-quran.webp' },
-  { to: '/mushaf', label: 'المصحف الشريف', icon: BookText, image: '/images/reader-night-hero.webp' },
-  { to: '/khatmah', label: 'الختمة والورد اليومي', icon: BookOpenCheck, image: '/images/section-memorize.webp' },
+  { to: '/quran', label: 'فهرس السور', icon: BookOpen, image: '/images/quran-mushaf-box.webp' },
+  { to: '/mushaf', label: 'المصحف الشريف', icon: BookText, image: '/images/quran-mushaf-box.webp' },
+  { to: '/khatmah', label: 'الختمة والورد', icon: BookOpenCheck, image: '/images/quran-mushaf-box.webp' },
   { to: '/tracker', label: 'متتبع العبادات', icon: CalendarCheck2, image: '/images/section-prayer.webp' },
   { to: '/memorize', label: 'مساحة الحفظ', icon: Repeat2, image: '/images/section-memorize.webp' },
   { to: '/adhkar', label: 'الأذكار', icon: Sparkles, image: '/images/section-adhkar.webp' },
   { to: '/duas', label: 'الأدعية والرقية', icon: HeartHandshake, image: '/images/section-tasbih.webp' },
   { to: '/asma', label: 'أسماء الله الحسنى', icon: Sparkles, image: '/images/section-adhkar.webp' },
-  { to: '/prayer', label: 'الصلاة', icon: Clock3, image: '/images/section-prayer.webp' },
+  { to: '/prayer', label: 'الصلاة', icon: Clock3, image: '/images/adhan-day.webp' },
   { to: '/qibla', label: 'القبلة', icon: Compass, image: '/images/section-qibla.webp' },
-  { to: '/mosques', label: 'أقرب المساجد', icon: MapPin, image: '/images/editorial-mosque.webp' },
+  { to: '/mosques', label: 'أقرب المساجد', icon: MapPin, image: '/images/adhan-night.webp' },
   { to: '/tasbih', label: 'المسبحة', icon: Sparkles, image: '/images/section-tasbih.webp' },
   { to: '/listen', label: 'الاستماع', icon: Headphones, image: '/images/section-listen.webp' },
   { to: '/calendar', label: 'التقويم الهجري', icon: CalendarDays, image: '/images/section-calendar.webp' },

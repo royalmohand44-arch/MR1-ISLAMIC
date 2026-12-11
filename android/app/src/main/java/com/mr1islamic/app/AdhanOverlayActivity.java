@@ -27,6 +27,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 public class AdhanOverlayActivity extends AppCompatActivity {
+    public static final String EXTRA_PRAYER_KEY = "prayerKey";
     public static final String EXTRA_PRAYER_LABEL = "prayerLabel";
     public static final String EXTRA_TIME_LABEL = "timeLabel";
     public static final String EXTRA_LOCATION_LABEL = "locationLabel";
@@ -36,6 +37,11 @@ public class AdhanOverlayActivity extends AppCompatActivity {
     public static final String EXTRA_NOTIF_ID = "notifId";
 
     private int notifId = 8100;
+
+    private static boolean isDayPrayer(String prayerKey, String prayerLabel) {
+        if ("Dhuhr".equalsIgnoreCase(prayerKey) || "Asr".equalsIgnoreCase(prayerKey)) return true;
+        return prayerLabel != null && (prayerLabel.contains("الظهر") || prayerLabel.contains("العصر"));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +68,8 @@ public class AdhanOverlayActivity extends AppCompatActivity {
         }
 
         Intent intent = getIntent();
+        String prayerKey = intent.getStringExtra(EXTRA_PRAYER_KEY);
+        if (prayerKey == null) prayerKey = "";
         String prayerLabel = intent.getStringExtra(EXTRA_PRAYER_LABEL);
         if (prayerLabel == null || prayerLabel.trim().isEmpty()) prayerLabel = "الصلاة";
         String timeLabel = intent.getStringExtra(EXTRA_TIME_LABEL);
@@ -73,33 +81,41 @@ public class AdhanOverlayActivity extends AppCompatActivity {
         if (voiceId == null || voiceId.trim().isEmpty()) voiceId = "makkah";
         boolean autoPlay = intent.getBooleanExtra(EXTRA_AUTOPLAY, true);
         notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 8100);
+        boolean dayModePrayer = isDayPrayer(prayerKey, prayerLabel);
 
         if (autoPlay && !AdhanPlayerHolder.isPlaying()) {
             AdhanPlayerHolder.start(this, voiceId, volume);
         }
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#121113"));
+        root.setBackgroundColor(Color.parseColor("#0E1412"));
 
-        // Fullscreen iconic mosque photography
+        // Fullscreen sacred mosque photography (Madinah day for Dhuhr/Asr, Makkah night for Maghrib/Isha/Fajr)
         ImageView mosqueImage = new ImageView(this);
-        mosqueImage.setImageResource(R.drawable.adhan_mosque);
+        mosqueImage.setImageResource(dayModePrayer ? R.drawable.adhan_day : R.drawable.adhan_night);
         mosqueImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(mosqueImage, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
-        // Atmospheric dusk scrim preserving the dome & minaret while ensuring crisp text contrast
+        // Atmospheric scrim preserving the dome/Kaaba clarity while ensuring crisp card contrast
         View scrim = new View(this);
         GradientDrawable scrimGradient = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] {
-                Color.parseColor("#66121113"),
-                Color.parseColor("#33121113"),
-                Color.parseColor("#CC141315"),
-                Color.parseColor("#F7131214")
-            }
+            dayModePrayer
+                ? new int[] {
+                    Color.parseColor("#330E1412"),
+                    Color.parseColor("#180E1412"),
+                    Color.parseColor("#BD0E1412"),
+                    Color.parseColor("#F50E1412")
+                }
+                : new int[] {
+                    Color.parseColor("#440D1110"),
+                    Color.parseColor("#1F0D1110"),
+                    Color.parseColor("#C70D1110"),
+                    Color.parseColor("#F60D1110")
+                }
         );
         scrim.setBackground(scrimGradient);
         root.addView(scrim, new FrameLayout.LayoutParams(

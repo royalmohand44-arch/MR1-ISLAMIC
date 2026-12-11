@@ -280,6 +280,20 @@ export default function Settings() {
             >
               {adhanPlaying ? <><Square size={14} /> إيقاف الأذان</> : <><Play size={14} /> تجربة شاشة وصوت الأذان</>}
             </button>
+            <button
+              type="button"
+              className="button button-secondary button-compact"
+              onClick={() => previewAdhan({ fullscreen: true, prayerKey: 'Dhuhr', prayerLabel: 'الظهر' })}
+            >
+              أذان النهار (الظهر/العصر)
+            </button>
+            <button
+              type="button"
+              className="button button-secondary button-compact"
+              onClick={() => previewAdhan({ fullscreen: true, prayerKey: 'Maghrib', prayerLabel: 'المغرب' })}
+            >
+              أذان الليل (المغرب/العشاء/الفجر)
+            </button>
             {hasNativeOverlay && (
               <button
                 type="button"

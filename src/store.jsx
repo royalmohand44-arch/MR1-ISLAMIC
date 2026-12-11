@@ -476,6 +476,8 @@ export function AppProvider({ children }) {
   const previewAdhan = useCallback((options = {}) => {
     const showOverlay = options?.fullscreen !== false;
     const voiceId = options?.voiceId || settings.adhanVoice;
+    const prayerKey = options?.prayerKey || nextPrayer?.key || 'Dhuhr';
+    const prayerLabel = options?.prayerLabel || nextPrayer?.label || 'الظهر';
     if (adhanPlaying && !showOverlay) {
       stopAdhanSound();
       setAdhanPlaying(false);
@@ -484,9 +486,9 @@ export function AppProvider({ children }) {
     }
     if (showOverlay) {
       setAdhanOverlay({
-        prayerKey: nextPrayer?.key || 'Dhuhr',
-        prayerLabel: nextPrayer?.label || 'الظهر',
-        timeLabel: timings?.[nextPrayer?.key || 'Dhuhr'] || '',
+        prayerKey,
+        prayerLabel,
+        timeLabel: timings?.[prayerKey] || '',
       });
     }
     setAdhanPlaying(true);
