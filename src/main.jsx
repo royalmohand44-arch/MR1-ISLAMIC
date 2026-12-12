@@ -10,6 +10,7 @@ import './features.css';
 import './editorial.css';
 import './mushaf.css';
 import './theme.css';
+import './polish.css';
 
 registerServiceWorker();
 

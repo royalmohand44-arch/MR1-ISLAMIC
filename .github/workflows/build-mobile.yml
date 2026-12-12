@@ -1,4 +1,4 @@
-name: Build Mobile Apps (Android APK & iOS)
+name: Build MR1 Islamic Android APK
 
 on:
   push:
@@ -195,6 +195,7 @@ jobs:
           retention-days: 30
 
   ios-build:
+    if: false
     name: Build iOS Unsigned Archive (.ipa for Xcode/AltStore/Sideloadly)
     runs-on: macos-latest
 
@@ -241,7 +242,7 @@ jobs:
 
   publish-release:
     name: Publish Mobile Artifacts to GitHub Release
-    needs: [android-debug, android-release, ios-build]
+    needs: [android-debug, android-release]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
@@ -259,12 +260,6 @@ jobs:
           name: mr1-islamic-android-release
           path: release-assets/android-release
 
-      - name: Download iOS Unsigned IPA
-        uses: actions/download-artifact@v4
-        with:
-          name: mr1-islamic-ios-unsigned
-          path: release-assets/ios
-
       - name: Prepare release files
         run: |
           mkdir -p release-assets/final
@@ -272,7 +267,6 @@ jobs:
           if [ -d release-assets/android-release ]; then
             cp "$(find release-assets/android-release -name 'MR1-Islamic.apk' | head -n 1)" release-assets/final/MR1-Islamic.apk
           fi
-          cp "$(find release-assets/ios -name 'MR1-Islamic-iOS-unsigned.ipa' | head -n 1)" release-assets/final/MR1-Islamic-iOS-unsigned.ipa
           ls -lh release-assets/final/
 
       - name: Publish mobile-latest GitHub Release
@@ -284,12 +278,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$SIGNED_RELEASE_READY" = "true" ]; then
-            NOTES="تطبيق MR1 Islamic للتحميل المباشر (نسخة إنتاج موقّعة بمفتاح دائم MR1-Islamic.apk + نسخة اختبار Debug + حزمة iOS غير الموقّعة للتثبيت عبر AltStore/Xcode). الكوميت: ${COMMIT_SHA}."
+            NOTES="تطبيق MR1 Islamic لنظام Android للتحميل المباشر (نسخة إنتاج موقّعة بمفتاح دائم عند توفر أسرار التوقيع + نسخة اختبار Debug). الكوميت: ${COMMIT_SHA}."
           else
-            NOTES="تنبيه التوقيع: لم يتم ضبط أسرار مفتاح الإنتاج الدائم (ANDROID_KEYSTORE_BASE64) في المستودع بعد، لذلك يُنشر هنا ملف الاختبار MR1-Islamic-debug.apk وحزمة iOS غير الموقّعة MR1-Islamic-iOS-unsigned.ipa فقط مع الإبقاء على أي نسخة إنتاج موقّعة سابقة دون استبدالها بمفتاح مؤقت."
+            NOTES="تنبيه التوقيع: لم يتم ضبط أسرار مفتاح الإنتاج الدائم (ANDROID_KEYSTORE_BASE64) في المستودع بعد، لذلك يُنشر ملف الاختبار MR1-Islamic-debug.apk فقط مع الإبقاء على أي نسخة إنتاج موقّعة سابقة دون استبدالها بمفتاح مؤقت."
           fi
 
-          FILES=(release-assets/final/MR1-Islamic-debug.apk release-assets/final/MR1-Islamic-iOS-unsigned.ipa)
+          FILES=(release-assets/final/MR1-Islamic-debug.apk)
           if [ -f release-assets/final/MR1-Islamic.apk ]; then
             FILES=(release-assets/final/MR1-Islamic.apk "${FILES[@]}")
           fi
@@ -299,7 +293,7 @@ jobs:
             gh release upload mobile-latest "${FILES[@]}" --repo "$GITHUB_REPO" --clobber
             gh release edit mobile-latest \
               --repo "$GITHUB_REPO" \
-              --title "MR1 Islamic Mobile (Android APK & iOS)" \
+              --title "MR1 Islamic Android APK" \
               --notes "$NOTES" \
               --latest
           else

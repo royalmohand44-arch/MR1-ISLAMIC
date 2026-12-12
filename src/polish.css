@@ -1,0 +1,434 @@
+/* MR1 visual polish — minimal / balanced, shared by light and dark themes.
+   This layer follows the legacy page styles so existing pages share one visual language. */
+:root {
+  color-scheme: light;
+  font-family: var(--mr-font-sans);
+}
+html[data-theme='light'] { color-scheme: light; }
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  color: var(--mr-ink);
+  background: var(--mr-bg);
+  background-image: none;
+  font-family: var(--mr-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font-family: var(--mr-font-sans); }
+h1, h2, h3, h4 { font-family: var(--mr-font-display); }
+.app-shell, .app-main { background: var(--mr-bg); color: var(--mr-ink); }
+.page-content { width: 100%; max-width: 1440px; padding: clamp(18px, 2.7vw, 34px) clamp(14px, 3vw, 42px) 48px; }
+.footer { max-width: 1440px; color: var(--mr-ink-soft); border-color: var(--mr-line); }
+
+/* Shared surfaces, borders and elevation. */
+:where(.surface, .settings-card, .account-card, .install-card, .calendar-selected, .calendar-occasions, .monthly-table-card, .prayer-card, .tasbih-settings, .compass-card, .library-book, .featured-reciter, .reciter-card) {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: var(--mr-radius-lg);
+  box-shadow: var(--mr-shadow-sm);
+}
+.surface { background: var(--mr-surface); border-color: var(--mr-line); border-radius: var(--mr-radius-lg); box-shadow: var(--mr-shadow-sm); }
+.settings-card, .account-card, .install-card, .calendar-selected, .calendar-occasions, .monthly-table-card { border-radius: var(--mr-radius-lg); }
+.prayer-card { border-color: var(--mr-line); border-radius: var(--mr-radius-lg); box-shadow: var(--mr-shadow-sm); }
+.page-content > * + * { scroll-margin-top: 88px; }
+.section-heading { margin-bottom: 16px; }
+.section-heading h2, .quick-top h2 { color: var(--mr-ink); }
+.section-heading p, .quick-top-note { color: var(--mr-ink-soft); }
+
+/* Calm, consistent type scale. Sacred text keeps its dedicated Quran fonts. */
+.welcome-row h1, .page-heading h1, .section-heading h2, .quick-top h2,
+.settings-card-head h2, .account-card-head h2, .list-caption h2 {
+  color: var(--mr-ink);
+  font-family: var(--mr-font-display);
+}
+.welcome-row p, .page-heading p, .section-heading p, .list-caption p,
+.card-title-line p, .settings-row small, .settings-heading p {
+  color: var(--mr-ink-soft);
+}
+.page-eyebrow, .welcome-eyebrow, .section-eyebrow, .detail-kicker,
+.quick-top > div > span, .settings-kicker {
+  color: var(--mr-accent);
+}
+.quick-card-index { font-size: 10px; letter-spacing: .02em; }
+.quick-copy small, .daily-card p, .reciter-copy small, .reciter-card-copy small,
+.prayer-card-foot, .page-heading p { font-size: 11px; line-height: 1.65; }
+.quran-text, .ayah-text, .dhikr-text, .practice-verse .quran-text,
+.verse-card p, .tasbih-phrase { font-family: var(--mr-font-quran); }
+
+/* Top bar and navigation. */
+.topbar {
+  background: var(--mr-surface);
+  border-bottom: 1px solid var(--mr-line);
+  box-shadow: none;
+}
+.topbar-context, .topbar-date { border-color: var(--mr-line); color: var(--mr-ink-soft); }
+.topbar-context span, .topbar-date { color: var(--mr-ink-soft); }
+.topbar-context strong, .topbar-title strong { color: var(--mr-ink); }
+.brand { color: var(--mr-primary); }
+.brand-copy strong { color: var(--mr-primary-deep); }
+.brand-copy small { color: var(--mr-ink-soft); }
+.brand-symbol {
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.sidebar {
+  background: var(--mr-primary-deep);
+  color: #F0F4EF;
+  box-shadow: none;
+}
+.sidebar:before { opacity: .12; filter: blur(42px); }
+.side-caption { color: rgba(240,244,239,.62); }
+.sidebar-rule { background: rgba(240,244,239,.13); }
+.side-link { border-radius: 10px; color: rgba(240,244,239,.84); }
+.side-link > svg { color: rgba(240,244,239,.67); }
+.side-link:hover { color: #fff; background: rgba(255,255,255,.08); }
+.side-link.active { color: #203427; background: #E5EEE5; }
+.side-link.active > svg { color: var(--mr-primary-deep); }
+.sidebar-foot { color: rgba(240,244,239,.65); }
+.sidebar-foot svg { color: #C9B98E; }
+
+.global-search, .field-search, .city-search-input {
+  color: var(--mr-ink-soft);
+  background: var(--mr-surface-raised);
+  border: 1px solid var(--mr-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.global-search { min-height: 42px; }
+.global-search:focus-within, .field-search:focus-within, .city-search-input:focus-within {
+  border-color: var(--mr-secondary);
+  box-shadow: 0 0 0 3px rgba(78,112,88,.10);
+}
+.global-search input, .field-search input, .city-search-input input { color: var(--mr-ink); font-size: 13px; }
+.global-search input::placeholder, .field-search input::placeholder, .city-search-input input::placeholder { color: var(--mr-ink-soft); opacity: .9; }
+.header-favorite, .header-settings, .header-account, .theme-toggle {
+  color: var(--mr-ink-soft);
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.header-favorite:hover, .header-settings:hover, .header-account:hover, .theme-toggle:hover {
+  color: var(--mr-primary-deep);
+  background: var(--mr-primary-soft);
+  border-color: var(--mr-line-strong);
+}
+.search-results, .city-results, .bottom-more, .mini-player {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border-color: var(--mr-line);
+  box-shadow: var(--mr-shadow-lg);
+}
+
+/* Buttons and controls. */
+.button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: none;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.button:hover { transform: none; }
+.button-primary {
+  color: #fff;
+  background: var(--mr-primary);
+  border: 1px solid var(--mr-primary);
+  box-shadow: none;
+}
+.button-primary:hover { color: #fff; background: var(--mr-primary-deep); border-color: var(--mr-primary-deep); }
+.button-secondary {
+  color: var(--mr-primary-deep);
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line-strong);
+}
+.button-secondary:hover { color: var(--mr-primary-deep); background: var(--mr-primary-soft); border-color: var(--mr-secondary); }
+.button-gold { color: #332D20; background: #D7C69D; border: 1px solid #C8B98F; box-shadow: none; }
+.button-gold:hover { color: #332D20; background: #E3D7B9; }
+.button-outline-light { color: var(--mr-primary-deep); background: transparent; border: 1px solid var(--mr-line-strong); }
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+select, textarea {
+  accent-color: var(--mr-primary);
+}
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--mr-secondary);
+  outline-offset: 3px;
+}
+
+/* Home page: one quiet hierarchy, not a collection of competing panels. */
+.welcome-row { margin-bottom: 18px; }
+.welcome-eyebrow { color: var(--mr-accent); }
+.welcome-row h1 { font-size: clamp(19px, 2vw, 24px); }
+.welcome-row p { color: var(--mr-ink-soft); font-size: 13px; }
+.welcome-date { color: var(--mr-ink-soft); }
+.date-icon { color: var(--mr-primary); background: var(--mr-primary-soft); border: 1px solid var(--mr-line); border-radius: 12px; }
+.hero-banner {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: 20px;
+  box-shadow: var(--mr-shadow-sm);
+}
+.hero-banner:before { background: none; border: 0; }
+.hero-content h2 { color: var(--mr-ink); }
+.hero-content h2 em { color: var(--mr-primary); background: none; }
+.hero-content > p { color: var(--mr-ink-soft); }
+.hero-label { color: var(--mr-primary-deep); background: var(--mr-primary-soft); border-color: var(--mr-line); border-radius: 999px; }
+.hero-label-dot { background: var(--mr-secondary); }
+.hero-label-rule { background: var(--mr-line-strong); }
+.hero-verse { color: var(--mr-ink); border-color: var(--mr-line); }
+.hero-verse small { color: var(--mr-ink-soft); }
+.hero-visual { background: var(--mr-primary-deep); border-color: var(--mr-line); border-radius: 16px; }
+.hero-art-board { border-color: rgba(255,255,255,.55); border-radius: 12px; box-shadow: 0 5px 14px rgba(0,0,0,.12); transform: none; }
+.hero-art-tape { display: none; }
+.hero-art-seal { box-shadow: none; border-color: rgba(48,77,57,.2); }
+.hero-bottomline { color: rgba(255,255,255,.88); background: var(--mr-primary-deep); font-size: 10px; }
+.hero-bottomline > span:last-child { font-size: 10px; }
+
+.quick-grid { gap: 10px; }
+.quick-card, .quick-card:hover, .quick-card.quick-card-quran, .quick-card.quick-card-quran:hover {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  background-image: none;
+  border: 1px solid var(--mr-line);
+  border-radius: 14px;
+  box-shadow: var(--mr-shadow-sm);
+}
+.quick-card:hover { transform: translateY(-1px); border-color: var(--mr-line-strong); box-shadow: var(--mr-shadow-md); }
+.quick-card.quick-card-quran .quick-card-index { color: var(--mr-accent); }
+.quick-card.quick-card-quran .quick-copy strong,
+.quick-card.quick-card-quran .quick-copy small { color: var(--mr-ink); }
+.quick-icon { color: var(--mr-primary); background: var(--mr-primary-soft); border: 1px solid var(--mr-line); border-radius: 9px; }
+.quick-arrow { color: var(--mr-primary); background: var(--mr-surface-raised); border-color: var(--mr-line); }
+.quick-copy strong { color: var(--mr-ink); }
+.quick-copy small { color: var(--mr-ink-soft); }
+
+.prayer-card { background: var(--mr-surface); }
+.card-title-line h3 { color: var(--mr-ink); }
+.card-title-line p, .prayer-card-foot { color: var(--mr-ink-soft); }
+.card-heading-icon, .gold-icon { color: var(--mr-primary); background: var(--mr-primary-soft); }
+.prayer-time { color: var(--mr-ink); background: var(--mr-surface-raised); border-color: var(--mr-line); border-radius: 12px; }
+.prayer-time .prayer-icon, .prayer-time .prayer-label { color: var(--mr-ink-soft); }
+.prayer-time strong { color: var(--mr-ink); }
+.prayer-time.is-next { color: #fff; background: var(--mr-primary); border-color: var(--mr-primary); box-shadow: none; }
+.prayer-time.is-next .prayer-icon, .prayer-time.is-next .prayer-label,
+.prayer-time.is-next strong, .next-pill { color: #fff; }
+
+.reading-card {
+  color: #fff;
+  background: var(--mr-primary-deep);
+  border: 1px solid var(--mr-primary-deep);
+  border-radius: 18px;
+  box-shadow: none;
+}
+.reading-card:before, .reading-card:after { opacity: .08; }
+.reading-content h3 { color: #fff; }
+.reading-content p, .reading-last { color: rgba(255,255,255,.78); }
+.reading-kicker, .reading-content > a { color: #E1D4B7; }
+
+.daily-card, .daily-card.morning, .daily-card.after, .daily-card.night {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: 14px;
+  box-shadow: var(--mr-shadow-sm);
+}
+.daily-card:hover { transform: translateY(-1px); border-color: var(--mr-line-strong); }
+.daily-icon, .daily-card .daily-icon, .daily-card.after .daily-icon, .daily-card.night .daily-icon {
+  color: var(--mr-primary);
+  background: var(--mr-primary-soft);
+  border: 1px solid var(--mr-line);
+}
+.daily-card strong { color: var(--mr-ink); }
+.daily-card p { color: var(--mr-ink-soft); }
+.daily-card small, .daily-arrow { color: var(--mr-primary); }
+.verse-card {
+  color: var(--mr-ink);
+  background: var(--mr-primary-soft);
+  border: 1px solid var(--mr-line);
+  border-radius: 18px;
+  box-shadow: none;
+}
+.verse-card:before, .verse-card:after { color: rgba(78,112,88,.08); }
+.verse-card-top, .verse-ornament, .verse-card > a { color: var(--mr-primary); }
+.verse-card p { color: var(--mr-ink); }
+.verse-card > small { color: var(--mr-ink-soft); }
+.featured-reciter, .reciter-card { color: var(--mr-ink); background: var(--mr-surface); border-color: var(--mr-line); border-radius: 14px; }
+.reciter-avatar, .avatar-1, .avatar-2, .avatar-3 { color: var(--mr-primary); background: var(--mr-primary-soft); }
+
+/* Inner page headers and repeated panels. */
+.page-heading {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  background-image: none;
+  border: 1px solid var(--mr-line);
+  border-radius: 16px;
+  box-shadow: var(--mr-shadow-sm);
+}
+.page-heading-visual, .page-heading-quran .page-heading-visual,
+.page-heading-mushaf .page-heading-visual, .page-heading-listen .page-heading-visual,
+.page-heading-adhkar .page-heading-visual, .page-heading-tasbih .page-heading-visual,
+.page-heading-calendar .page-heading-visual, .page-heading-qibla .page-heading-visual,
+.page-heading-library .page-heading-visual, .page-heading-favorites .page-heading-visual,
+.page-heading-settings .page-heading-visual {
+  color: var(--mr-primary);
+  background: var(--mr-primary-soft);
+  border: 1px solid var(--mr-line);
+  border-radius: 14px;
+  box-shadow: none;
+  transform: none;
+}
+.page-heading-visual:before, .page-heading-visual:after { opacity: .12; }
+.page-visual-icon { color: var(--mr-primary); background: var(--mr-surface); border-color: var(--mr-line); }
+.page-visual-number, .page-visual-star { color: var(--mr-accent); }
+.page-heading h1, .list-caption h2, .feature-section-heading h2 { color: var(--mr-ink); }
+.page-heading p, .list-caption p, .list-caption > span, .feature-section-heading p { color: var(--mr-ink-soft); }
+.segmented-control { background: var(--mr-surface-inset); border: 1px solid var(--mr-line); border-radius: 12px; }
+.segmented-control button { color: var(--mr-ink-soft); border-radius: 9px; }
+.segmented-control button.selected { color: #fff; background: var(--mr-primary); box-shadow: none; }
+.field-search, .city-search-input { background: var(--mr-surface-raised); border-color: var(--mr-line); }
+.favorite-button, .copy-button { border-radius: 10px; }
+.favorite-button:hover, .copy-button:hover, .favorite-button.is-saved { color: var(--mr-primary); background: var(--mr-primary-soft); }
+
+/* One understated dock for both modes. */
+.bottom-nav-wrap { width: min(650px, calc(100vw - 24px)); }
+.bottom-nav {
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-line);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(24,40,28,.12);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.bottom-nav:before { display: none; }
+.bottom-nav-indicator {
+  background: var(--mr-primary-soft);
+  border: 1px solid var(--mr-line);
+  box-shadow: none;
+  border-radius: 13px;
+}
+.bottom-link { color: var(--mr-ink-soft); font-size: 11px; text-shadow: none; }
+.bottom-link:hover { color: var(--mr-ink); background: var(--mr-surface-raised); }
+.bottom-link.active, .bottom-link.active:hover { color: var(--mr-primary-deep); }
+.bottom-more, .mini-player { color: var(--mr-ink); background: var(--mr-surface); border-color: var(--mr-line); border-radius: 16px; box-shadow: var(--mr-shadow-lg); }
+
+/* Dark mode maps to the same visual rules instead of a separate palette. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --night-bg: var(--mr-bg);
+  --night-surface: var(--mr-surface);
+  --night-raised: var(--mr-surface-raised);
+  --night-inset: var(--mr-surface-inset);
+  --night-line: var(--mr-line);
+  --night-text: var(--mr-ink);
+  --night-muted: var(--mr-ink-soft);
+  --night-accent: var(--mr-accent);
+  --night-action: #C5D8C8;
+}
+html[data-theme='dark'] body,
+html[data-theme='dark'] .app-shell,
+html[data-theme='dark'] .app-main { color: var(--mr-ink); background: var(--mr-bg); background-image: none; }
+html[data-theme='dark'] .topbar { background: var(--mr-surface); border-color: var(--mr-line); }
+html[data-theme='dark'] .sidebar { background: #152019; color: var(--mr-ink); }
+html[data-theme='dark'] .side-caption, html[data-theme='dark'] .sidebar-foot { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .side-link { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .side-link > svg { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .side-link.active { color: #17251C; background: #C5D8C8; }
+html[data-theme='dark'] .side-link.active > svg { color: #17251C; }
+html[data-theme='dark'] :is(.surface, .settings-card, .account-card, .install-card, .calendar-selected, .calendar-occasions, .monthly-table-card, .prayer-card, .tasbih-settings, .compass-card, .library-book, .featured-reciter, .reciter-card) {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border-color: var(--mr-line);
+  box-shadow: var(--mr-shadow-sm);
+}
+html[data-theme='dark'] :is(.global-search, .field-search, .city-search-input, .header-favorite, .header-settings, .header-account, .theme-toggle) {
+  color: var(--mr-ink-soft);
+  background: var(--mr-surface-raised);
+  border-color: var(--mr-line);
+}
+html[data-theme='dark'] :is(.global-search input, .field-search input, .city-search-input input) { color: var(--mr-ink); }
+html[data-theme='dark'] :is(.global-search input, .field-search input, .city-search-input input)::placeholder { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .button-primary, html[data-theme='dark'] .segmented-control button.selected {
+  color: #17251C;
+  background: #C5D8C8;
+  border-color: #C5D8C8;
+  box-shadow: none;
+}
+html[data-theme='dark'] .button-primary:hover { color: #17251C; background: #D5E2D6; border-color: #D5E2D6; }
+html[data-theme='dark'] .button-secondary { color: var(--mr-ink); background: var(--mr-surface); border-color: var(--mr-line-strong); }
+html[data-theme='dark'] .button-secondary:hover { background: var(--mr-surface-raised); }
+html[data-theme='dark'] .hero-banner, html[data-theme='dark'] .page-heading {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border-color: var(--mr-line);
+  box-shadow: var(--mr-shadow-sm);
+}
+html[data-theme='dark'] .hero-content h2, html[data-theme='dark'] .page-heading h1,
+html[data-theme='dark'] .welcome-row h1, html[data-theme='dark'] .section-heading h2,
+html[data-theme='dark'] .quick-top h2 { color: var(--mr-ink); }
+html[data-theme='dark'] .hero-content > p, html[data-theme='dark'] .welcome-row p { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .hero-label { color: var(--mr-primary); background: var(--mr-primary-soft); border-color: var(--mr-line); }
+html[data-theme='dark'] .hero-verse { color: var(--mr-ink); border-color: var(--mr-line); }
+html[data-theme='dark'] .hero-visual { background: var(--mr-primary-deep); border-color: var(--mr-line); }
+html[data-theme='dark'] .quick-card, html[data-theme='dark'] .quick-card:hover,
+html[data-theme='dark'] .quick-card.quick-card-quran, html[data-theme='dark'] .quick-card.quick-card-quran:hover {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  background-image: none;
+  border-color: var(--mr-line);
+  box-shadow: var(--mr-shadow-sm);
+}
+html[data-theme='dark'] .quick-card.quick-card-quran .quick-copy strong,
+html[data-theme='dark'] .quick-card.quick-card-quran .quick-copy small { color: var(--mr-ink); }
+html[data-theme='dark'] .quick-icon, html[data-theme='dark'] .daily-icon,
+html[data-theme='dark'] .card-heading-icon, html[data-theme='dark'] .gold-icon {
+  color: var(--mr-primary);
+  background: var(--mr-primary-soft);
+  border-color: var(--mr-line);
+}
+html[data-theme='dark'] .quick-copy strong, html[data-theme='dark'] .daily-card strong { color: var(--mr-ink); }
+html[data-theme='dark'] .quick-copy small, html[data-theme='dark'] .daily-card p { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .prayer-time { color: var(--mr-ink); background: var(--mr-surface-raised); border-color: var(--mr-line); }
+html[data-theme='dark'] .prayer-time .prayer-icon, html[data-theme='dark'] .prayer-time .prayer-label { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .prayer-time strong { color: var(--mr-ink); }
+html[data-theme='dark'] .prayer-time.is-next { color: #17251C; background: #4D7758; border-color: #4D7758; }
+html[data-theme='dark'] .prayer-time.is-next :is(.prayer-icon, .prayer-label, strong), html[data-theme='dark'] .next-pill { color: #fff; }
+html[data-theme='dark'] .reading-card { color: #fff; background: #263C2C; border-color: #3C5742; }
+html[data-theme='dark'] .reading-content h3 { color: #fff; }
+html[data-theme='dark'] .daily-card, html[data-theme='dark'] .daily-card.morning,
+html[data-theme='dark'] .daily-card.after, html[data-theme='dark'] .daily-card.night {
+  color: var(--mr-ink);
+  background: var(--mr-surface);
+  border-color: var(--mr-line);
+}
+html[data-theme='dark'] .verse-card { color: var(--mr-ink); background: var(--mr-primary-soft); border-color: var(--mr-line); }
+html[data-theme='dark'] .verse-card p { color: var(--mr-ink); }
+html[data-theme='dark'] .featured-reciter, html[data-theme='dark'] .reciter-card { color: var(--mr-ink); background: var(--mr-surface); border-color: var(--mr-line); }
+html[data-theme='dark'] .page-heading-visual { color: var(--mr-primary); background: var(--mr-primary-soft); border-color: var(--mr-line); }
+html[data-theme='dark'] .page-visual-icon { color: var(--mr-primary); background: var(--mr-surface); border-color: var(--mr-line); }
+html[data-theme='dark'] .bottom-nav { background: rgba(25,34,28,.94); border-color: var(--mr-line); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+html[data-theme='dark'] .bottom-nav-indicator { background: #2B3C30; border-color: #425747; box-shadow: none; }
+html[data-theme='dark'] .bottom-link { color: var(--mr-ink-soft); }
+html[data-theme='dark'] .bottom-link:hover { color: var(--mr-ink); background: var(--mr-surface-raised); }
+html[data-theme='dark'] .bottom-link.active, html[data-theme='dark'] .bottom-link.active:hover { color: #E8F0E8; }
+html[data-theme='dark'] .bottom-more, html[data-theme='dark'] .mini-player { color: var(--mr-ink); background: var(--mr-surface); border-color: var(--mr-line); }
+html[data-theme='dark'] .footer { color: var(--mr-ink-soft); border-color: var(--mr-line); }
+html[data-theme='dark'] :is(.page-heading p, .section-heading p, .list-caption p, .list-caption > span, .footer-intro p, .footer-signature, .footer-explore a, .footer-legal) { color: var(--mr-ink-soft); }
+
+@media (max-width: 760px) {
+  .page-content { padding: 16px 14px calc(36px + env(safe-area-inset-bottom)); }
+  .welcome-row { margin-bottom: 14px; }
+  .hero-banner { border-radius: 16px; }
+  .quick-grid { gap: 8px; }
+  .bottom-nav-wrap { width: calc(100vw - 18px); bottom: max(9px, env(safe-area-inset-bottom)); }
+  .bottom-nav { padding: 5px; border-radius: 16px; }
+  .bottom-link { min-height: 49px; gap: 3px; font-size: 10px; }
+}
+@media (max-width: 360px) {
+  .page-content { padding-inline: 12px; }
+  .bottom-link { font-size: 9.5px; }
+}

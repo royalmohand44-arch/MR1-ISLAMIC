@@ -1,56 +1,39 @@
-/* MR1 Islamic Unified Design Tokens (Light & Dark, Semantic Status, Typography, Elevation) */
+/* MR1 Islamic — minimal sage and ivory design tokens */
 :root {
-  /* Brand Palette */
-  --mr-primary: #154734;
-  --mr-primary-deep: #0F3728;
-  --mr-primary-soft: #E7EFE9;
-  --mr-secondary: #4A6B53;
-  --mr-secondary-soft: #EEF3EE;
-  --mr-gold: #DFBE7A;
-  --mr-accent: #9A722A;
-  --mr-accent-soft: #F4E7BC;
+  --mr-primary: #4E7058;
+  --mr-primary-deep: #304D39;
+  --mr-primary-soft: #EAF1EA;
+  --mr-secondary: #829A86;
+  --mr-secondary-soft: #F0F4EF;
+  --mr-gold: #B69B68;
+  --mr-accent: #8D774E;
+  --mr-accent-soft: #F4F0E6;
 
-  /* Light Surfaces & Typography */
-  --mr-bg: #F6F4EC;
-  --mr-surface: #FFFDF8;
-  --mr-surface-raised: #FAF8F1;
-  --mr-surface-inset: #F2EEE3;
-  --mr-ink: #1A231E;
-  --mr-ink-soft: #515C55;
-  --mr-line: #DCD5C5;
-  --mr-line-strong: #C9C0AC;
+  --mr-bg: #F7F7F2;
+  --mr-surface: #FFFFFF;
+  --mr-surface-raised: #FBFCF8;
+  --mr-surface-inset: #F0F3EE;
+  --mr-ink: #253029;
+  --mr-ink-soft: #68746C;
+  --mr-line: #E3E9E2;
+  --mr-line-strong: #CBD6CC;
 
-  /* Semantic Status */
-  --mr-success: #1F6E4A;
-  --mr-success-bg: #E6F2EB;
-  --mr-error: #A5362C;
-  --mr-error-bg: #FCECE9;
-  --mr-warning: #9C6D1E;
-  --mr-warning-bg: #FAF0D8;
-  --mr-info: #154734;
-  --mr-info-bg: #E7EFE9;
+  --mr-success: #39734F;
+  --mr-success-bg: #EAF3EC;
+  --mr-error: #A64A42;
+  --mr-error-bg: #F9ECEA;
+  --mr-warning: #92713A;
+  --mr-warning-bg: #F7F1E4;
+  --mr-info: #4E7058;
+  --mr-info-bg: #EAF1EA;
 
-  /* Compatibility Aliases (eliminates legacy blue/cyan conflicts) */
-  --green: var(--mr-primary);
-  --gold: var(--mr-gold);
-  --deep: var(--mr-primary-deep);
-  --dark: #102B20;
-  --ink: var(--mr-ink);
-  --ink-soft: var(--mr-ink-soft);
-  --muted: var(--mr-ink-soft);
-  --border: var(--mr-line);
-  --paper: var(--mr-surface);
-  --mr-accent-deep: var(--mr-primary);
-  --mr-sage: var(--mr-primary);
-
-  /* Radii, Elevation & Spacing */
   --mr-radius-sm: 8px;
   --mr-radius-md: 12px;
-  --mr-radius-lg: 18px;
-  --mr-radius-xl: 24px;
-  --mr-shadow-sm: 0 3px 12px rgba(21, 47, 36, 0.05);
-  --mr-shadow-md: 0 10px 28px rgba(21, 47, 36, 0.09);
-  --mr-shadow-lg: 0 18px 44px rgba(18, 38, 29, 0.16);
+  --mr-radius-lg: 16px;
+  --mr-radius-xl: 20px;
+  --mr-shadow-sm: 0 2px 8px rgba(38, 58, 43, .045);
+  --mr-shadow-md: 0 8px 22px rgba(38, 58, 43, .065);
+  --mr-shadow-lg: 0 16px 36px rgba(24, 40, 28, .11);
   --mr-space-1: 4px;
   --mr-space-2: 8px;
   --mr-space-3: 12px;
@@ -58,42 +41,63 @@
   --mr-space-5: 24px;
   --mr-space-6: 32px;
 
-  /* Typography */
   --mr-font-sans: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
   --mr-font-display: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
   --mr-font-quran: 'Amiri Quran', 'IBM Plex Sans Arabic', serif;
   --mr-font-mono: 'IBM Plex Mono', monospace;
+
+  /* Compatibility aliases for existing feature styles. */
+  --green: var(--mr-primary);
+  --gold: var(--mr-gold);
+  --deep: var(--mr-primary-deep);
+  --dark: #304D39;
+  --ink: var(--mr-ink);
+  --ink-soft: var(--mr-ink-soft);
+  --muted: var(--mr-ink-soft);
+  --border: var(--mr-line);
+  --paper: var(--mr-surface);
+  --mr-accent-deep: var(--mr-primary-deep);
+  --mr-sage: var(--mr-primary);
 }
 
 html[data-theme='dark'] {
-  --mr-bg: #0E1412;
-  --mr-surface: #151E1B;
-  --mr-surface-raised: #1C2723;
-  --mr-surface-inset: #192420;
-  --mr-ink: #F2EFE8;
-  --mr-ink-soft: #B6BFB8;
-  --mr-line: #2F4039;
-  --mr-line-strong: #455B51;
-  --mr-primary: #1B4E3B;
-  --mr-primary-soft: #1E3229;
-  --mr-secondary: #5E8067;
-  --mr-gold: #E2C07A;
-  --mr-accent: #E2C07A;
-  --mr-accent-soft: #2B261A;
+  --mr-bg: #111814;
+  --mr-surface: #19221C;
+  --mr-surface-raised: #202B24;
+  --mr-surface-inset: #151E18;
+  --mr-ink: #EBF0EA;
+  --mr-ink-soft: #B2BDB3;
+  --mr-line: #334238;
+  --mr-line-strong: #4B5D4E;
+  --mr-primary: #A4BCA8;
+  --mr-primary-deep: #1B2A20;
+  --mr-primary-soft: #26382B;
+  --mr-secondary: #91A995;
+  --mr-secondary-soft: #253329;
+  --mr-gold: #CDB887;
+  --mr-accent: #D6C69E;
+  --mr-accent-soft: #342F22;
 
-  --mr-success: #55B685;
-  --mr-success-bg: #172B21;
-  --mr-error: #F08A80;
-  --mr-error-bg: #3B2220;
-  --mr-warning: #E9BA63;
-  --mr-warning-bg: #2E2618;
-  --mr-info: #E2C07A;
-  --mr-info-bg: #1D2C26;
+  --mr-success: #83C49B;
+  --mr-success-bg: #203529;
+  --mr-error: #E69A91;
+  --mr-error-bg: #3A2624;
+  --mr-warning: #DDBB78;
+  --mr-warning-bg: #352F22;
+  --mr-info: #A4BCA8;
+  --mr-info-bg: #26382B;
 
+  --green: var(--mr-primary);
+  --gold: var(--mr-gold);
+  --deep: var(--mr-primary-deep);
+  --dark: #17241B;
   --ink: var(--mr-ink);
   --ink-soft: var(--mr-ink-soft);
-  --paper: var(--mr-surface);
+  --muted: var(--mr-ink-soft);
   --border: var(--mr-line);
+  --paper: var(--mr-surface);
+  --mr-accent-deep: var(--mr-primary);
+  --mr-sage: var(--mr-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {
