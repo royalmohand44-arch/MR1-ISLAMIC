@@ -1,0 +1,248 @@
+/* MR1 Islamic — Phase 3 Quran experience: editorial ivory, warm wood and sage. */
+
+/* Quran index */
+.quran-page{width:min(100%,1040px);margin-inline:auto}
+.quran-page>.page-heading{min-height:92px;margin-bottom:14px;padding:12px 18px;background:var(--mr-surface);background-image:none;border:1px solid var(--mr-line);border-radius:18px;box-shadow:var(--mr-shadow-sm)}
+.quran-page>.page-heading .page-heading-visual{width:68px;height:68px;transform:none;border-radius:15px;box-shadow:none;background:var(--mr-accent-soft);border-color:var(--mr-line)}
+.quran-page>.page-heading .page-heading-visual:before,.quran-page>.page-heading .page-heading-visual:after{display:none}
+.quran-page>.page-heading .page-heading-visual .page-visual-icon{width:34px;height:34px;background:transparent;border:0;color:var(--mr-accent)}
+.quran-last-read{min-height:66px;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;color:var(--mr-ink);background:var(--mr-surface-raised);border:1px solid var(--mr-line);border-radius:15px;text-decoration:none;transition:border-color .16s,background-color .16s}
+.quran-last-read:hover{background:var(--mr-primary-soft);border-color:var(--mr-line-strong)}
+.quran-last-read-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;color:var(--mr-accent);background:var(--mr-accent-soft);border:1px solid var(--mr-line);border-radius:12px}
+.quran-last-read-copy{min-width:0;flex:1;display:grid;gap:3px}
+.quran-last-read-copy small{color:var(--mr-ink-soft);font-size:10px}
+.quran-last-read-copy strong{color:var(--mr-ink);font-size:13px;font-weight:700}
+.quran-last-read>svg{color:var(--mr-accent)}
+.quran-intro-card{min-height:126px;padding:18px 20px;color:#43392d;background:linear-gradient(115deg,#f2e8d8,#fbf8f0 68%);border:1px solid #e5d8c3;border-radius:18px;box-shadow:none}
+.quran-intro-text>span,.quran-intro-stats strong{color:#8a7048}
+.quran-intro-text h2{color:#3b342a;font-size:clamp(17px,2vw,21px)}
+.quran-intro-text p{max-width:560px;color:#6d6254}
+.quran-intro-stats{color:#4d4438;background:rgba(255,255,255,.58);border:1px solid #e1d4c0;border-radius:13px}
+.quran-intro-stats span{color:#756a5b}
+.quran-continue-link{color:#67543a}
+.quran-practice-row{gap:10px;margin-block:13px 18px}
+.quran-practice-promo{min-height:60px;padding:10px 13px;border-radius:14px;box-shadow:none}
+.quran-practice-promo>span{border-radius:11px}
+.content-toolbar{align-items:center;gap:10px}
+.content-toolbar .segmented-control{padding:4px;background:#725443;border:1px solid #604737;border-radius:12px}
+.content-toolbar .segmented-control button{min-height:36px;padding-inline:12px;color:#f7eee3;border-radius:9px;font-size:12px}
+.content-toolbar .segmented-control button.selected{color:#4d3b2e;background:#e7cda9;box-shadow:none}
+.content-toolbar .field-search{min-height:42px;border-radius:12px}
+.list-caption{margin-block:18px 10px}
+.list-caption h2{font-size:16px}
+.list-caption p{font-size:11px}
+.surah-grid{display:grid;grid-template-columns:1fr;gap:7px}
+.surah-card{min-height:68px;padding:9px 12px;border-radius:13px;box-shadow:none;transition:background-color .16s,border-color .16s}
+.surah-card:hover{transform:none;background:var(--mr-surface-raised)}
+.surah-card-link{direction:ltr;gap:12px;justify-content:flex-start;text-align:left}
+.surah-number{width:40px;height:40px;flex:0 0 40px}
+.surah-card-name{display:grid;gap:4px;min-width:0;flex:1}
+.surah-card-name strong{color:var(--mr-ink);font-size:13px;font-weight:700}
+.surah-card-name small{color:var(--mr-ink-soft);font-size:10px}
+.surah-card-arabic{margin-inline-start:auto;color:var(--mr-accent);font-family:var(--mr-font-quran);font-size:20px;white-space:nowrap}
+.surah-card-end{gap:7px}
+.surah-card-end>a{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--mr-ink-soft)}
+.surah-card-end>a:hover{background:var(--mr-primary-soft);color:var(--mr-primary)}
+.juz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.juz-card{border-radius:13px;box-shadow:none}
+
+/* Verse reader */
+.reader-page{width:min(100%,940px);margin-inline:auto}
+.reader-page .backline{margin-bottom:12px}
+.reader-hero{min-height:128px;padding:20px;color:var(--mr-ink);background:linear-gradient(120deg,#f1e7d7,#fbf8f1);border:1px solid #e5d8c3;border-radius:18px;box-shadow:none}
+.reader-hero-ornament,.reader-hero>span{color:#987849}
+.reader-hero h1{color:#3b342a}
+.reader-hero p{color:#736858}
+.reader-toolbar,.reader-learning-options{border-radius:14px;box-shadow:none}
+.reader-toolbar{background:var(--mr-surface);border-color:var(--mr-line)}
+.reader-toolbar button:not(.favorite-button){color:var(--mr-accent);background:var(--mr-accent-soft)}
+.reader-learning-options{background:var(--mr-surface-raised);border-color:var(--mr-line)}
+.reader-learning-options a{border-radius:9px}
+.ayah-card{padding:17px 18px;border-radius:15px;box-shadow:none}
+.ayah-actions{gap:5px}
+.ayah-actions>button,.ayah-actions>a{min-width:34px;min-height:34px;border-radius:9px}
+.ayah-text{color:var(--mr-ink);font-size:clamp(26px,4vw,34px);line-height:2.05}
+.ayah-end{color:var(--mr-accent)}
+.tafsir-panel,.ayah-translation,.ayah-note-editor,.ayah-note-box{border-radius:12px}
+
+/* Full-screen Mushaf: a quiet parchment surface inspired by the supplied reference. */
+.immersive-reader{--mushaf-column:min(100%,700px);color:#3f382f;background:#f3eee7}
+.mushaf-workspace{box-sizing:border-box;padding-top:calc(env(safe-area-inset-top) + 66px);padding-bottom:calc(env(safe-area-inset-bottom) + 88px);background:#f3eee7}
+.mushaf-paper{box-sizing:border-box;width:var(--mushaf-column);padding:0 18px 92px;color:#3f382f}
+.mushaf-reader-topbar{position:fixed;z-index:8;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(100% - 24px,680px);min-height:48px;padding:5px 8px;display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:8px;color:#4b4034;background:rgba(255,252,246,.96);border:1px solid #e1d6c7;border-radius:15px;box-shadow:0 5px 18px rgba(69,55,38,.08);backdrop-filter:blur(12px)}
+.mushaf-reader-topbar>button{width:38px;height:38px;display:grid;place-items:center;color:#806345;background:#f3ebdd;border:1px solid #e7d8c4;border-radius:11px}
+.mushaf-reader-topbar>button:hover{color:#4f644f;background:#e9efe7}
+.mushaf-reader-topbar>div{min-width:0;display:grid;gap:1px;text-align:center}
+.mushaf-reader-topbar small{color:#8a7b69;font-size:9px}
+.mushaf-reader-topbar strong{overflow:hidden;color:#473b2f;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.mushaf-paper-header{top:0;height:38px;min-height:38px;margin-inline:-18px;padding:0 18px 8px;color:#88765e;background:#f3eee7;border-bottom:1px solid #e4dcce;font-size:11px}
+.mushaf-juz-trigger{color:#826b4c}
+.mushaf-juz-trigger:hover,.mushaf-surah-label:hover{color:#405d48}
+.mushaf-surah-label{color:#5b5145;font-weight:700}
+.mushaf-text-line,.mushaf-basmala{color:#40372d}
+.mushaf-surah-heading{color:#6e5739}
+.mushaf-surah-heading:before,.mushaf-surah-heading:after{background:#d5c7b3}
+.mushaf-surah-heading span{color:#b18d58}
+.mushaf-verse-mark{color:#796343}
+.mushaf-verse-mark svg path:first-child{fill:#efe5d5;stroke:#bda783}
+.mushaf-verse-mark svg path:last-child{stroke:#b59a70}
+.mushaf-verse-mark:hover svg path:first-child,.mushaf-verse-mark:focus-visible svg path:first-child{fill:#e5d5bd}
+.mushaf-verse-mark.is-bookmarked svg path:first-child{fill:#9a7952!important;stroke:#d5b98d!important}
+.mushaf-verse-mark.is-bookmarked svg path:last-child{stroke:#f9eedb!important}
+.mushaf-ayah-rect-active{background:rgba(120,145,111,.15);border-color:rgba(84,117,83,.55)}
+.mushaf-ayah-rect-saved{background:rgba(172,71,58,.07);border-color:#ba6d5a}
+.mushaf-ayah-rect-both{background:rgba(172,71,58,.12);border-color:#a95748}
+.mushaf-paper-footer{min-height:34px;padding-top:10px;justify-content:center}
+.mushaf-page-ornament{color:#8a7657}
+.mushaf-page-ornament svg{stroke:#bdaa8c}
+.mushaf-loading{color:#6c5d4a}
+.mushaf-bottom-dock{position:fixed;z-index:9;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(100% - 24px,470px);min-height:58px;padding:6px;display:grid;grid-template-columns:.8fr 1.2fr 1fr;gap:6px;color:#5c4d3b;background:rgba(255,252,246,.97);border:1px solid #e0d4c2;border-radius:17px;box-shadow:0 7px 25px rgba(64,50,33,.13);backdrop-filter:blur(14px)}
+.mushaf-bottom-dock a,.mushaf-bottom-dock button{min-width:0;min-height:44px;padding:5px 7px;display:flex;align-items:center;justify-content:center;gap:6px;color:#715b3e;background:transparent;border:1px solid transparent;border-radius:11px;font:700 11px/1.25 var(--mr-font-sans);text-decoration:none;white-space:nowrap}
+.mushaf-bottom-dock a:hover,.mushaf-bottom-dock button:hover{color:#405d48;background:#eff2e9;border-color:#d8e0d3}
+.mushaf-bottom-dock button:last-child{color:#f9f5ec;background:#765a42;border-color:#765a42}
+.mushaf-bottom-dock button:last-child:hover{background:#5f4a38}
+.mushaf-bottom-dock button:disabled{opacity:.5}
+
+/* Quick tools panel and five-way navigation */
+.mushaf-nav-backdrop{z-index:25;padding:16px;background:rgba(40,34,27,.42);backdrop-filter:blur(6px)}
+.mushaf-navigator-sheet{width:min(480px,100%);max-height:min(84dvh,690px);padding:16px;gap:12px;color:#4a4034;background:#fffcf6;border:1px solid #e2d5c3;border-radius:20px;box-shadow:0 18px 50px rgba(55,42,27,.22)}
+.mushaf-nav-head strong{color:#4b3c2d;font-size:16px}
+.mushaf-nav-head small{color:#897963}
+.mushaf-nav-head button{color:#6e5b45;background:#f2ebdd;border:1px solid #e2d5c2}
+.mushaf-nav-tools{display:grid;gap:10px;padding:11px;background:#f8f3ea;border:1px solid #e8decf;border-radius:14px}
+.mushaf-nav-tool-row{display:flex;flex-wrap:wrap;gap:7px}
+.mushaf-nav-tool-row .button{flex:1 1 120px}
+.mushaf-nav-font-row{color:#655643;font-size:12px}
+.mushaf-font-btns button{color:#67543c;background:#fffcf6;border-color:#e0d3c0;border-radius:9px}
+.mushaf-nav-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;background:#765a45;border-radius:12px}
+.mushaf-nav-tabs button{min-width:0;min-height:36px;padding:0 5px;color:#f8f0e5;background:transparent;border:1px solid transparent;border-radius:9px;font-size:11px}
+.mushaf-nav-tabs button.active{color:#523f2c;background:#e6cba6;border-color:#e6cba6}
+.mushaf-nav-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-inline-end:2px}
+.mushaf-nav-item{min-height:58px;padding:9px 11px;color:#554736;background:#f8f4ec;border:1px solid #e9dfd0;border-radius:11px}
+.mushaf-nav-item:hover{color:#405d48;background:#eef2e9;border-color:#d4dfd1}
+.mushaf-nav-item strong{color:#4c4032;font-size:12px}
+.mushaf-nav-item small{color:#8a7a66;font-size:10px}
+.mushaf-jump-form{display:flex;align-items:flex-end;gap:8px;padding:10px;background:#f8f3ea;border:1px solid #e8decf;border-radius:12px}
+.mushaf-jump-form label{flex:1;display:grid;gap:5px;color:#77664f;font-size:11px}
+.mushaf-jump-form input{min-height:38px;padding:0 10px;color:#453a2e;background:#fffcf6;border:1px solid #dccdb8;border-radius:9px;font-size:13px}
+.mushaf-jump-form .button{min-height:38px}
+
+/* Selected verse actions */
+.mushaf-ayah-popover{color:#4b4034;background:rgba(255,252,246,.98);border-color:#e1d5c4;box-shadow:0 12px 34px rgba(57,43,27,.2)}
+.mushaf-popover-head strong{color:#4b4034}
+.mushaf-popover-links a{color:#806343}
+.mushaf-popover-links button,.mushaf-popover-actions button{color:#5e503f;background:#f4eee4;border-color:#e2d7c8}
+.mushaf-popover-actions button.active{color:#fffaf1;background:#765a42;border-color:#765a42}
+.mushaf-popover-tafsir{background:#f7f1e8;border-color:#e5d9c9}
+.mushaf-tafsir-select-row label{color:#6b5a45}
+.mushaf-tafsir-select-row select{color:#4a4035;background:#fffcf6;border-color:#d9ccb9}
+.mushaf-tafsir-text,.mushaf-tafsir-status{color:#554a3d}
+
+/* Responsive layout */
+@media(max-width:640px){
+ .quran-page>.page-heading{min-height:76px;padding:9px 12px}
+ .quran-page>.page-heading .page-heading-visual{width:52px;height:52px}
+ .quran-intro-card{min-height:0;padding:15px}
+ .quran-intro-stats{margin-top:12px}
+ .quran-practice-row{grid-template-columns:1fr}
+ .content-toolbar{display:grid;grid-template-columns:1fr}
+ .content-toolbar .segmented-control{width:100%}
+ .content-toolbar .segmented-control button{padding-inline:6px;font-size:11px}
+ .content-toolbar .field-search{width:100%}
+ .surah-card{min-height:64px;padding:8px 9px}
+ .surah-card-arabic{font-size:19px}
+ .surah-card-end{gap:2px}
+ .juz-grid{grid-template-columns:1fr}
+ .immersive-reader{--mushaf-column:min(100%,700px)}
+ .mushaf-paper{padding-inline:14px}
+ .mushaf-paper-header{margin-inline:-14px;padding-inline:14px}
+ .mushaf-nav-backdrop{align-items:end;padding:0}
+ .mushaf-navigator-sheet{width:100%;max-height:min(86dvh,760px);padding:14px 12px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;border-bottom:0}
+ .mushaf-nav-tabs button{min-height:34px;font-size:10px}
+ .mushaf-nav-list{grid-template-columns:1fr;max-height:34dvh}
+}
+@media(max-width:360px){
+ .quran-last-read-copy strong{font-size:11px}
+ .mushaf-bottom-dock{grid-template-columns:.7fr 1.2fr 1fr;gap:3px;padding:4px}
+ .mushaf-bottom-dock a,.mushaf-bottom-dock button{gap:4px;font-size:10px;padding-inline:4px}
+ .mushaf-reader-topbar{grid-template-columns:36px minmax(0,1fr) 36px}
+ .mushaf-reader-topbar>button{width:34px;height:34px}
+ .mushaf-nav-tabs{gap:2px}
+ .mushaf-nav-tabs button{padding-inline:2px;font-size:9px}
+}
+
+/* Matched dark palette */
+html[data-theme='dark'] .quran-page>.page-heading,
+html[data-theme='dark'] .quran-last-read,
+html[data-theme='dark'] .reader-toolbar,
+html[data-theme='dark'] .reader-learning-options{color:var(--mr-ink);background:var(--mr-surface);border-color:var(--mr-line)}
+html[data-theme='dark'] .quran-last-read-copy strong,
+html[data-theme='dark'] .surah-card-name strong,
+html[data-theme='dark'] .surah-card-arabic,
+html[data-theme='dark'] .reader-hero h1{color:var(--mr-ink)}
+html[data-theme='dark'] .quran-intro-card,
+html[data-theme='dark'] .reader-hero{color:var(--mr-ink);background:linear-gradient(120deg,#1c2a22,#17221c);border-color:#3b5042}
+html[data-theme='dark'] .quran-intro-text h2,
+html[data-theme='dark'] .quran-intro-text p,
+html[data-theme='dark'] .quran-intro-stats,
+html[data-theme='dark'] .quran-intro-stats span,
+html[data-theme='dark'] .reader-hero p{color:var(--mr-ink-soft)}
+html[data-theme='dark'] .quran-intro-stats{background:#202d25;border-color:#415448}
+html[data-theme='dark'] .quran-continue-link,
+html[data-theme='dark'] .reader-hero-ornament,
+html[data-theme='dark'] .reader-hero>span{color:#d5be8f}
+html[data-theme='dark'] .content-toolbar .segmented-control{background:#354a3d;border-color:#4b6252}
+html[data-theme='dark'] .content-toolbar .segmented-control button{color:#e4eae3}
+html[data-theme='dark'] .content-toolbar .segmented-control button.selected{color:#1b261f;background:#d7c397}
+html[data-theme='dark'] .surah-card{background:var(--mr-surface);border-color:var(--mr-line)}
+html[data-theme='dark'] .surah-card-arabic{color:#d5be8f}
+html[data-theme='dark'] .reader-page .ayah-card{background:var(--mr-surface);border-color:var(--mr-line)}
+html[data-theme='dark'] .ayah-text{color:#f0eee8}
+html[data-theme='dark'] .immersive-reader,
+html[data-theme='dark'] .mushaf-workspace{color:#eae7df;background:#111814}
+html[data-theme='dark'] .mushaf-reader-topbar,
+html[data-theme='dark'] .mushaf-bottom-dock{color:#e9e4d9;background:rgba(25,34,28,.97);border-color:#394a3d;box-shadow:0 7px 24px rgba(0,0,0,.28)}
+html[data-theme='dark'] .mushaf-reader-topbar small{color:#aeb9ae}
+html[data-theme='dark'] .mushaf-reader-topbar strong{color:#f0e9db}
+html[data-theme='dark'] .mushaf-reader-topbar>button{color:#e2c78e;background:#26362b;border-color:#485c4c}
+html[data-theme='dark'] .mushaf-paper,
+html[data-theme='dark'] .mushaf-paper-header{color:#eae7df;background:#111814}
+html[data-theme='dark'] .mushaf-paper-header{border-color:#34443a}
+html[data-theme='dark'] .mushaf-juz-trigger,
+html[data-theme='dark'] .mushaf-surah-label{color:#d8c69f}
+html[data-theme='dark'] .mushaf-text-line,
+html[data-theme='dark'] .mushaf-basmala{color:#f0ede6}
+html[data-theme='dark'] .mushaf-surah-heading{color:#d8c69f}
+html[data-theme='dark'] .mushaf-surah-heading:before,
+html[data-theme='dark'] .mushaf-surah-heading:after{background:#536257}
+html[data-theme='dark'] .mushaf-verse-mark{color:#e0c998}
+html[data-theme='dark'] .mushaf-verse-mark svg path:first-child{fill:#25322a;stroke:#667b68}
+html[data-theme='dark'] .mushaf-verse-mark svg path:last-child{stroke:#70816c}
+html[data-theme='dark'] .mushaf-bottom-dock a,
+html[data-theme='dark'] .mushaf-bottom-dock button{color:#e2d8c5}
+html[data-theme='dark'] .mushaf-bottom-dock button:last-child{color:#1d281f;background:#d9c18f;border-color:#d9c18f}
+html[data-theme='dark'] .mushaf-nav-backdrop{background:rgba(0,0,0,.58)}
+html[data-theme='dark'] .mushaf-navigator-sheet{color:#eae5d9;background:#1a251e;border-color:#435448}
+html[data-theme='dark'] .mushaf-nav-head strong{color:#f0e9dc}
+html[data-theme='dark'] .mushaf-nav-head small,
+html[data-theme='dark'] .mushaf-nav-font-row{color:#b9c3b9}
+html[data-theme='dark'] .mushaf-nav-head button,
+html[data-theme='dark'] .mushaf-font-btns button,
+html[data-theme='dark'] .mushaf-nav-item,
+html[data-theme='dark'] .mushaf-jump-form{color:#e8e1d4;background:#243229;border-color:#405246}
+html[data-theme='dark'] .mushaf-nav-item strong{color:#f0e9dc}
+html[data-theme='dark'] .mushaf-nav-item small{color:#b5c0b4}
+html[data-theme='dark'] .mushaf-nav-tabs{background:#304638}
+html[data-theme='dark'] .mushaf-nav-tabs button{color:#e8e4d8}
+html[data-theme='dark'] .mushaf-nav-tabs button.active{color:#1e2a21;background:#d7c397;border-color:#d7c397}
+html[data-theme='dark'] .mushaf-nav-tools{background:#17221b;border-color:#36483b}
+html[data-theme='dark'] .mushaf-jump-form label{color:#c0c8bc}
+html[data-theme='dark'] .mushaf-jump-form input{color:#f0ede6;background:#1c2921;border-color:#4b5d50}
+html[data-theme='dark'] .mushaf-ayah-popover{color:#eae4d8;background:rgba(28,38,31,.98);border-color:#48594c}
+html[data-theme='dark'] .mushaf-popover-head strong,
+html[data-theme='dark'] .mushaf-popover-actions button{color:#eae4d8;background:#28372d;border-color:#45594a}
+html[data-theme='dark'] .mushaf-popover-actions button.active{color:#1f2a22;background:#d7c397;border-color:#d7c397}
+html[data-theme='dark'] .mushaf-popover-tafsir{background:#1b2820;border-color:#405246}
+html[data-theme='dark'] .mushaf-tafsir-select-row label,
+html[data-theme='dark'] .mushaf-tafsir-text,
+html[data-theme='dark'] .mushaf-tafsir-status{color:#e0ded5}

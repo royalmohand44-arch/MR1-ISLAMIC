@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, BookOpenCheck, BookText, Bookmark, BookmarkCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Layers, Minus, Pause, Play, Plus, Square, StickyNote, X } from 'lucide-react';
+import { BookOpen, BookOpenCheck, BookText, Bookmark, BookmarkCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Layers, Menu, Minus, Pause, Play, Plus, SlidersHorizontal, Square, StickyNote, X } from 'lucide-react';
 import { useApp } from '../store';
 import { mushafPages } from '../data';
 import { getHizbIndexRows, getJuzIndexRows, getRubIndexRows, hizbInfoForPage, juzForPage, mushafPageForVerse, versesOnMushafPage } from '../mushaf';
@@ -237,10 +237,10 @@ function AyahActionPopover({ selection, onClose }) {
 
 function MushafNavigatorSheet({ page, quran, onClose, onNavigatePage }) {
   const {
-    settings, updateSettings, audioPlaying, track, playAyahQueue, stopPageRecitation,
+    chapters, settings, updateSettings, audioPlaying, track, playAyahQueue, stopPageRecitation,
     khatmah, recordKhatmahProgress, notify,
   } = useApp();
-  const [navTab, setNavTab] = useState('juz');
+  const [navTab, setNavTab] = useState('surah');
   const [jumpPage, setJumpPage] = useState(String(page));
 
   const juzRows = useMemo(() => getJuzIndexRows(), []);
@@ -267,10 +267,10 @@ function MushafNavigatorSheet({ page, quran, onClose, onNavigatePage }) {
       <section className="mushaf-navigator-sheet surface" role="dialog" aria-label="فهرس المصحف وأدوات القراءة">
         <header className="mushaf-nav-head">
           <div>
-            <strong>فهرس المصحف وأدوات القراءة</strong>
+            <strong>أدوات سريعة</strong>
             <small>صفحة {toArabic(page)} · الحزب {toArabic(hizbInfo.hizb)} · الربع {toArabic(hizbInfo.rub)}</small>
           </div>
-          <button type="button" onClick={onClose} aria-label="إغلاق فهرس المصحف"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="إغلاق أدوات القراءة"><X size={16} /></button>
         </header>
 
         <div className="mushaf-nav-tools">
@@ -318,30 +318,37 @@ function MushafNavigatorSheet({ page, quran, onClose, onNavigatePage }) {
             </div>
           </div>
 
-          <form
-            className="mushaf-jump-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const target = Math.min(604, Math.max(1, Number(jumpPage) || 1));
-              onNavigatePage(target);
-              onClose();
-            }}
-          >
-            <label>
-              انتقال سريع لصفحة (١–٦٠٤)
+        </div>
+
+        <div className="mushaf-nav-tabs" role="tablist" aria-label="التنقل في المصحف">
+          <button type="button" role="tab" aria-selected={navTab === 'surah'} className={navTab === 'surah' ? 'active' : ''} onClick={() => setNavTab('surah')}>سورة</button>
+          <button type="button" role="tab" aria-selected={navTab === 'page'} className={navTab === 'page' ? 'active' : ''} onClick={() => setNavTab('page')}>صفحة</button>
+          <button type="button" role="tab" aria-selected={navTab === 'juz'} className={navTab === 'juz' ? 'active' : ''} onClick={() => setNavTab('juz')}>جزء</button>
+          <button type="button" role="tab" aria-selected={navTab === 'hizb'} className={navTab === 'hizb' ? 'active' : ''} onClick={() => setNavTab('hizb')}>حزب</button>
+          <button type="button" role="tab" aria-selected={navTab === 'rub'} className={navTab === 'rub' ? 'active' : ''} onClick={() => setNavTab('rub')}>ربع</button>
+        </div>
+
+        {navTab === 'page' && (
+          <form className="mushaf-jump-form" onSubmit={(e) => {
+            e.preventDefault();
+            const target = Math.min(604, Math.max(1, Number(jumpPage) || 1));
+            onNavigatePage(target);
+            onClose();
+          }}>
+            <label>رقم الصفحة من ١ إلى ٦٠٤
               <input type="number" min={1} max={604} value={jumpPage} onChange={(e) => setJumpPage(e.target.value)} />
             </label>
             <button type="submit" className="button button-primary button-compact">انتقل</button>
           </form>
-        </div>
-
-        <div className="mushaf-nav-tabs" role="tablist" aria-label="أقسام الفهرس">
-          <button type="button" role="tab" aria-selected={navTab === 'juz'} className={navTab === 'juz' ? 'active' : ''} onClick={() => setNavTab('juz')}>الأجزاء (٣٠)</button>
-          <button type="button" role="tab" aria-selected={navTab === 'hizb'} className={navTab === 'hizb' ? 'active' : ''} onClick={() => setNavTab('hizb')}>الأحزاب (٦٠)</button>
-          <button type="button" role="tab" aria-selected={navTab === 'rub'} className={navTab === 'rub' ? 'active' : ''} onClick={() => setNavTab('rub')}>الأرباع (٢٤٠)</button>
-        </div>
+        )}
 
         <div className="mushaf-nav-list">
+          {navTab === 'surah' && chapters.map((chapter) => (
+            <button key={chapter.id} type="button" className="mushaf-nav-item" onClick={() => { onNavigatePage(mushafPageForVerse(chapter.id, 1)); onClose(); }}>
+              <strong>{chapter.name}</strong>
+              <small>{chapter.type === 'meccan' ? 'مكية' : 'مدنية'} · {toArabic(chapter.total_verses)} آية · صفحة {toArabic(mushafPageForVerse(chapter.id, 1))}</small>
+            </button>
+          ))}
           {navTab === 'juz' && juzRows.map((row) => (
             <button
               key={row.index}
@@ -387,7 +394,7 @@ export default function Mushaf() {
   const [searchParams] = useSearchParams();
   const {
     chapters, quran, quranError, ensureQuran, lastRead, setLastRead, favorites,
-    settings, track, audioPlaying, stopPageRecitation,
+    settings, track, audioPlaying, playAyahQueue, stopPageRecitation,
   } = useApp();
   const page = pageParam === undefined ? mushafPageForVerse(lastRead?.surah || 1, lastRead?.ayah || 1) : Number(pageParam);
   const valid = Number.isInteger(page) && page >= 1 && page <= mushafPages.length && (pageParam === undefined || /^\d+$/.test(pageParam));
@@ -658,6 +665,15 @@ export default function Mushaf() {
     try { await ensureQuran(); } catch { /* retry message remains visible */ } finally { setRetrying(false); }
   };
 
+  const toggleCurrentPageAudio = () => {
+    if (audioPlaying && track?.kind === 'mushaf-page') {
+      stopPageRecitation();
+      return;
+    }
+    const items = versesOnMushafPage(page, quran);
+    if (items.length) playAyahQueue(items, 'ar.alafasy');
+  };
+
   if (!valid) return <div className="mushaf-invalid"><ExitMushaf/><EmptyState icon={BookOpen} title="هذه الصفحة غير موجودة" description="اختر صفحة بين ١ و٦٠٤."><Link className="button button-primary" to="/mushaf/1">العودة لبداية المصحف</Link><Link className="button button-secondary" to="/quran">فهرس السور</Link></EmptyState></div>;
   const first = mushafPages[page - 1];
   const chapter = focusedSurah ? chapters[focusedSurah - 1] : chapters[first.sura - 1];
@@ -666,8 +682,14 @@ export default function Mushaf() {
     ...(userFontScale !== 1 ? { '--mushaf-base-font': `calc(var(--mushaf-default-font) * ${userFontScale})` } : {}),
   };
 
+  const pageReciting = audioPlaying && track?.kind === 'mushaf-page';
+
   return <div className="immersive-reader">
-    <ExitMushaf/>
+    <header className="mushaf-reader-topbar">
+      <button type="button" onClick={() => setNavOpen(true)} aria-label="فتح فهرس السور"><Menu size={19}/></button>
+      <div><small>القرآن الكريم</small><strong>{toArabic(page)} · سورة {chapter.name}</strong></div>
+      <button type="button" onClick={() => setNavOpen(true)} aria-label="فتح أدوات القراءة"><SlidersHorizontal size={19}/></button>
+    </header>
     <p className="sr-only" id="mushaf-instructions">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم مفاتيح الأسهم. اضغط أي آية لعرض التفسير أو سبب النزول أو الحفظ أو الاستماع، أو اضغط اسم الجزء لفتح الفهرس وأدوات القراءة.</p>
     <nav className="mushaf-screen-navigation" aria-label="التنقل بين صفحات المصحف">
       <button type="button" className="mushaf-page-turn mushaf-page-previous" onClick={() => turnPage(-1)} disabled={page === 1} aria-label="الصفحة السابقة" title="الصفحة السابقة"><ChevronRight size={22} aria-hidden="true"/></button>
@@ -717,6 +739,13 @@ export default function Mushaf() {
     </div>
     {selectedAyah && <AyahActionPopover selection={selectedAyah} onClose={() => setSelectedAyah(null)}/>}
     {navOpen && quran && <MushafNavigatorSheet page={page} quran={quran} onClose={() => setNavOpen(false)} onNavigatePage={(p) => navigate(`/mushaf/${p}`)}/>}
+    <nav className="mushaf-bottom-dock" aria-label="أدوات المصحف">
+      <Link to="/quran" aria-label="العودة إلى فهرس السور"><BookOpen size={17}/><span>الفهرس</span></Link>
+      <button type="button" onClick={() => setNavOpen(true)}><SlidersHorizontal size={17}/><span>أدوات سريعة</span></button>
+      <button type="button" onClick={toggleCurrentPageAudio} disabled={!quran} aria-pressed={pageReciting}>
+        {pageReciting ? <Pause size={17}/> : <Play size={17}/>}<span>{pageReciting ? 'إيقاف التلاوة' : 'تلاوة الصفحة'}</span>
+      </button>
+    </nav>
     <div className="sr-only" role="status" aria-live="polite">صفحة {toArabic(page)} من ٦٠٤، سورة {chapter.name}</div>
   </div>;
 }

@@ -62,6 +62,11 @@ export function QuranHome() {
 
   return <div className="inner-page quran-page">
     <PageHeading eyebrow="كَلَامُ اللَّهِ" title="القرآن الكريم" description="اقرأ، تدبّر، واجعل لك من كتاب الله نصيبًا كل يوم." icon={BookOpen}/>
+    <Link className="quran-last-read" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>
+      <span className="quran-last-read-icon"><BookOpen size={18}/></span>
+      <span className="quran-last-read-copy"><small>{lastRead ? 'آخر موضع قراءة' : 'ابدأ رحلتك مع القرآن'}</small><strong>{lastRead ? `سورة ${lastChapter.name} · الآية ${toArabic(lastRead.ayah || 1)}` : 'افتح المصحف وابدأ التلاوة'}</strong></span>
+      <ChevronLeft size={18}/>
+    </Link>
     <div className="quran-intro-card">
       <div className="quran-intro-text"><span><Sparkles size={14}/> رَتِّلْ وَارْتَقِ</span><h2>خيرُ جليسٍ في كل حين</h2><p>القرآن الكريم كاملًا بالرسم العثماني، مع التفسير الميسّر للعمل دون إنترنت.</p><div className="quran-intro-actions"><Link className="button button-gold" to="/mushaf"><BookOpen size={16}/> افتح المصحف <ArrowLeft size={14}/></Link><Link className="quran-continue-link" to={`/quran/${lastChapter.id}?ayah=${lastRead?.ayah || 1}`}>{lastRead ? 'تابع من الآية' : 'عرض الآيات'}</Link></div>
         <div className="quran-offline-pills">
@@ -95,7 +100,7 @@ export function QuranHome() {
     {tab === 'surahs' ? <>
       <div className="list-caption"><div><h2>سور القرآن الكريم</h2><p>تصفّح السور واختر ما يطمئن قلبك</p></div><span>{toArabic(filtered.length)} سورة</span></div>
       {filtered.length ? <div className="surah-grid">{filtered.map((chapter) => <article className="surah-card surface" key={chapter.id}>
-        <Link className="surah-card-link" to={mushafSurahLink(chapter.id)}><SurahNumber number={chapter.id}/><span className="surah-card-name"><strong>سورة {chapter.name}</strong><small>{chapter.type === 'meccan' ? 'مكية' : 'مدنية'} <i/> {toArabic(chapter.total_verses)} آية</small></span></Link><span className="surah-card-end"><FavoriteButton favorite={{ key: `surah-${chapter.id}`, type: 'surah', surah: chapter.id }}/><Link to={mushafSurahLink(chapter.id)} aria-label={`قراءة سورة ${chapter.name}`}><ChevronLeft size={16}/></Link></span>
+        <Link className="surah-card-link" to={mushafSurahLink(chapter.id)}><SurahNumber number={chapter.id}/><span className="surah-card-name"><strong>{chapter.transliteration || `سورة ${chapter.name}`}</strong><small>{chapter.type === 'meccan' ? 'مكية' : 'مدنية'} <i/> {toArabic(chapter.total_verses)} آية</small></span><span className="surah-card-arabic" lang="ar">{chapter.name}</span></Link><span className="surah-card-end"><FavoriteButton favorite={{ key: `surah-${chapter.id}`, type: 'surah', surah: chapter.id }}/><Link to={mushafSurahLink(chapter.id)} aria-label={`قراءة سورة ${chapter.name}`}><ChevronLeft size={16}/></Link></span>
       </article>)}</div> : <EmptyState title="لم نجد هذه السورة" description="جرّب كتابة اسم السورة بطريقة أخرى."/>}
     </> : tab === 'juzs' ? <>
       <div className="list-caption"><div><h2>أجزاء القرآن الكريم</h2><p>اختر جزءًا لتبدأ القراءة من أول آياته</p></div><span>{toArabic(filteredJuzs.length)} جزءًا</span></div>

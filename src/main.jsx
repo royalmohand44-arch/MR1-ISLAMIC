@@ -11,6 +11,7 @@ import './editorial.css';
 import './mushaf.css';
 import './theme.css';
 import './polish.css';
+import './quran-experience.css';
 
 registerServiceWorker();
 
